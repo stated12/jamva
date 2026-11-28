@@ -12,7 +12,18 @@ export default function InstallApp({ label, className = "btn btn-primary" }: { l
     return () => { window.removeEventListener("beforeinstallprompt", h); window.removeEventListener("jv-install-ready", r); window.removeEventListener("appinstalled", d); };
   }, []);
   if (installed) return <span className="chip bg-leaf-soft text-leaf">✓ App installed on this device</span>;
-  async function go() { if (ev) { ev.prompt(); await ev.userChoice; (window as any).__jvInstall = null; setEv(null); } else setHelp(true); }
+  const [diag, setDiag] = useState("");
+  async function go() {
+    const w = window as any; let e = ev || w.__jvInstall;
+    if (!e) { // the browser may still be deciding: make sure the service worker is running and wait a moment
+      try { if ("serviceWorker" in navigator) { const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register("/sw.js")); await navigator.serviceWorker.ready; void reg; } } catch { /* ignore */ }
+      await new Promise((r) => setTimeout(r, 1500)); e = w.__jvInstall;
+    }
+    if (e) { e.prompt(); await e.userChoice; w.__jvInstall = null; setEv(null); return; }
+    const sw = "serviceWorker" in navigator ? (await navigator.serviceWorker.getRegistration()) : null;
+    const man = document.querySelector('link[rel="manifest"]')?.getAttribute("href") || "none";
+    setDiag(`Check: https ${location.protocol === "https:" ? "yes" : "no"}, service worker ${sw ? "yes" : "no"}, manifest ${man}`); setHelp(true);
+  }
   return (<div><button onClick={go} className={className}>{label}</button>
-    {help && <div className="mt-3 max-w-sm rounded-xl bg-soft p-3 text-sm text-ink">{ios ? <>On iPhone: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</> : <>Open your browser menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>. If you do not see it, open this page in Chrome.</>}</div>}</div>);
+    {help && <div className="mt-3 max-w-sm rounded-xl bg-soft p-3 text-sm text-ink">{diag && <p className="mb-2 text-xs text-muted">{diag}</p>}{ios ? <>On iPhone: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</> : <>Open your browser menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>. If you do not see it, open this page in Chrome.</>}</div>}</div>);
 }
