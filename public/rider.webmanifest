@@ -4,7 +4,7 @@
   "short_name": "Jamva Rider",
   "description": "Go online, take deliveries and track your earnings.",
   "start_url": "/driver?source=pwa",
-  "scope": "/",
+  "scope": "/driver",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFF8EE",

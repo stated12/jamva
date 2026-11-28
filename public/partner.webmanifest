@@ -4,7 +4,7 @@
   "short_name": "Jamva Partner",
   "description": "Open or close your kitchen or cart, manage your menu and hear new orders.",
   "start_url": "/partner/dashboard?source=pwa",
-  "scope": "/",
+  "scope": "/partner",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFF8EE",
