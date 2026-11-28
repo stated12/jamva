@@ -1,1 +1,2 @@
-export default function Offline() { return (<div className="wrap py-24 text-center"><h1 className="text-4xl">You are offline</h1><p className="mt-3 text-muted">Check your connection and try again. Your cart is saved on this phone.</p></div>); }
+import { Tr } from "@/components/Lang";
+export default function Offline() { return (<div className="wrap py-24 text-center"><h1 className="text-4xl"><Tr t={["You are offline", "आप ऑफ़लाइन हैं", "તમે ઑફલાઇન છો"]} /></h1><p className="mt-3 text-muted"><Tr t={["Check your connection and try again. Your cart is saved on this phone.", "अपना कनेक्शन जाँचें और फिर कोशिश करें। आपका कार्ट इस फ़ोन में सहेजा हुआ है।", "તમારું કનેક્શન ચકાસો અને ફરી પ્રયત્ન કરો. તમારું કાર્ટ આ ફોનમાં સાચવેલું છે."]} /></p></div>); }
