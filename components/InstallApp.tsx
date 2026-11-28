@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 /** Install button for a PWA: uses the browser install prompt where available and shows Add to Home Screen steps on iPhone. */
 export default function InstallApp({ label, className = "btn btn-primary" }: { label: string; className?: string }) {
-  const [ev, setEv] = useState<any>(null); const [ios, setIos] = useState(false); const [installed, setInstalled] = useState(false); const [help, setHelp] = useState(false);
+  const [ev, setEv] = useState<any>(null); const [ios, setIos] = useState(false); const [installed, setInstalled] = useState(false); const [help, setHelp] = useState(false); const [diag, setDiag] = useState("");
   useEffect(() => {
     const ua = navigator.userAgent; setIos(/iPhone|iPad|iPod/i.test(ua) && !(window as any).MSStream);
     setInstalled(window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true);
@@ -12,7 +12,6 @@ export default function InstallApp({ label, className = "btn btn-primary" }: { l
     return () => { window.removeEventListener("beforeinstallprompt", h); window.removeEventListener("jv-install-ready", r); window.removeEventListener("appinstalled", d); };
   }, []);
   if (installed) return <span className="chip bg-leaf-soft text-leaf">✓ App installed on this device</span>;
-  const [diag, setDiag] = useState("");
   async function go() {
     const w = window as any; let e = ev || w.__jvInstall;
     if (!e) { // the browser may still be deciding: make sure the service worker is running and wait a moment
