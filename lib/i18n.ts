@@ -183,6 +183,23 @@ const D: Record<string, [string, string, string]> = {
   map_waiting: ["Waiting for the rider's location…", "राइडर की लोकेशन का इंतज़ार…", "રાઇડરના લોકેશનની રાહ…"],
   map_updated: ["Updated {s} seconds ago", "{s} सेकंड पहले अपडेट हुआ", "{s} સેકન્ડ પહેલા અપડેટ થયું"],
   map_paused: ["Rider location paused. It will resume shortly.", "राइडर की लोकेशन रुकी है। जल्द ही फिर शुरू होगी।", "રાઇડરનું લોકેશન અટક્યું છે. થોડીવારમાં ફરી શરૂ થશે."],
+  adv_title: ["Your first {days} days are free.", "आपके पहले {days} दिन मुफ़्त हैं।", "તમારા પહેલા {days} દિવસ મફત છે."],
+  adv_body: ["If you would like to pay in advance, it is a great help. Jamva is bootstrapped and we do not want to burn money, so early support lets us keep fees low and pay riders fairly. Paying today does not use up your free time: your {days} free days stay free, and your paid period starts only after they end.", "अगर आप पहले से भुगतान करना चाहें तो यह बहुत बड़ी मदद है। जमवा अपने दम पर खड़ा है और हम पैसे बर्बाद नहीं करना चाहते, इसलिए शुरुआती सहयोग से हम फ़ीस कम रख पाते हैं और राइडर को उचित भुगतान दे पाते हैं। आज भुगतान करने से आपके मुफ़्त दिन खर्च नहीं होते: आपके {days} मुफ़्त दिन मुफ़्त ही रहेंगे और भुगतान वाली अवधि उनके खत्म होने के बाद शुरू होगी।", "જો તમે અગાઉથી ચુકવણી કરવા માંગતા હો તો તે મોટી મદદ છે. જમવા પોતાના દમ પર ઊભું છે અને અમે પૈસા વેડફવા માંગતા નથી, એટલે શરૂઆતના સહયોગથી અમે ફી ઓછી રાખી શકીએ છીએ અને રાઇડરને વાજબી વળતર આપી શકીએ છીએ. આજે ચુકવણી કરવાથી તમારા મફત દિવસ ઓછા થતા નથી: તમારા {days} મફત દિવસ મફત જ રહેશે અને ચુકવણીવાળી અવધિ તે પૂરા થયા પછી જ શરૂ થશે."],
+  dn_nav: ["Support riders", "राइडर की मदद करें", "રાઇડરને મદદ કરો"],
+  dn_title: ["Take care of the people who bring the food", "खाना पहुँचाने वालों का ख्याल रखें", "ખાવાનું પહોંચાડનારાઓની સંભાળ રાખો"],
+  dn_lead: ["The Jamva Rider Care Fund helps delivery partners when life gets hard: medical emergencies and accidents, safety and rain gear, and support in difficult times. Any amount helps.", "जमवा राइडर केयर फ़ंड डिलीवरी पार्टनर की मुश्किल घड़ी में मदद करता है: मेडिकल इमरजेंसी और दुर्घटना, सुरक्षा व बारिश का सामान, और कठिन समय में सहारा। कोई भी रकम मदद करती है।", "જમવા રાઇડર કેર ફંડ ડિલિવરી પાર્ટનરને મુશ્કેલ સમયમાં મદદ કરે છે: મેડિકલ ઇમરજન્સી અને અકસ્માત, સલામતી અને વરસાદનો સામાન, અને કઠિન સમયમાં સહારો. કોઈપણ રકમ મદદ કરે છે."],
+  dn_btn: ["Donate for Delivery Partners", "डिलीवरी पार्टनर्स के लिए दान करें", "ડિલિવરી પાર્ટનર્સ માટે દાન કરો"],
+  dn_amount: ["Choose an amount (₹)", "रकम चुनें (₹)", "રકમ પસંદ કરો (₹)"],
+  dn_other: ["Other amount", "दूसरी रकम", "બીજી રકમ"],
+  dn_name: ["Your name (optional)", "आपका नाम (वैकल्पिक)", "તમારું નામ (વૈકલ્પિક)"],
+  dn_note: ["A message for our riders (optional)", "हमारे राइडर के लिए संदेश (वैकल्पिक)", "અમારા રાઇડર માટે સંદેશ (વૈકલ્પિક)"],
+  dn_pay: ["Donate ₹{amt}", "₹{amt} दान करें", "₹{amt} દાન કરો"],
+  dn_thanks: ["Thank you. Your kindness reaches our riders.", "धन्यवाद। आपकी दयालुता हमारे राइडर तक पहुँचेगी।", "આભાર. તમારી દયા અમારા રાઇડર સુધી પહોંચશે."],
+  dn_unavail: ["Online donation is not open yet. Please try again soon.", "ऑनलाइन दान अभी शुरू नहीं हुआ है। कृपया जल्द फिर कोशिश करें।", "ઓનલાઇન દાન હજી શરૂ થયું નથી. કૃપા કરીને થોડા સમયમાં ફરી પ્રયાસ કરો."],
+  dn_fail: ["Payment did not complete. You can try again.", "भुगतान पूरा नहीं हुआ। आप फिर कोशिश कर सकते हैं।", "ચુકવણી પૂરી થઈ નથી. તમે ફરી પ્રયાસ કરી શકો છો."],
+  dn_range: ["Please enter an amount between ₹10 and ₹50,000.", "कृपया ₹10 से ₹50,000 के बीच रकम डालें।", "કૃપા કરીને ₹10 થી ₹50,000 વચ્ચેની રકમ લખો."],
+  dn_fine: ["Donations are voluntary. They are not a payment for any order.", "दान स्वैच्छिक है। यह किसी ऑर्डर का भुगतान नहीं है।", "દાન સ્વૈચ્છિક છે. તે કોઈ ઓર્ડરની ચુકવણી નથી."],
+  ft_donate: ["Support riders", "राइडर की मदद करें", "રાઇડરને મદદ કરો"],
 };
 export function makeT(lang: Lang): T {
   const i = lang === "hi" ? 1 : lang === "gu" ? 2 : 0;

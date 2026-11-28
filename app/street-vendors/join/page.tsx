@@ -4,6 +4,7 @@ import { listAreas, listCities, resolveCity } from "@/lib/data";
 import { getVendorListing } from "@/lib/pricing";
 import { currentUser } from "@/lib/supabase-server";
 import CityPicker from "@/components/CityPicker";
+import AdvanceNote from "@/components/AdvanceNote";
 import LeadForm from "@/components/LeadForm";
 import GpsField from "@/components/GpsField";
 import { getT } from "@/lib/i18n";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 const MSG: Record<string, string> = { invalid: "Please fill the starred fields. Password needs 8+ characters.", fssai: "Enter your 14-digit FSSAI number, or choose Applied / Need help.", exists: "This email already has an account. Sign in first, then come back.", create: "Could not create your account. Please try again.", save: "Could not save. Please try again.", rate: "Too many attempts. Please try later.", lead: "Please enter your name and a valid 10-digit mobile number." };
 export default async function Page({ searchParams }: { searchParams: Promise<{ e?: string; city?: string }> }) {
   const sp = await searchParams; const { t } = await getT(); const [areas, cities, geo, user, v] = await Promise.all([listAreas(), listCities(), resolveCity(sp.city), currentUser(), getVendorListing()]);
-  return (<div className="wrap max-w-2xl py-12"><p className="kicker">{t("v_kicker")}</p><h1 className="text-4xl">{t("v_title")}</h1><p className="mt-2 text-muted">{t("v_sub", { days: v.trial_days, monthly: v.monthly_fee, yearly: v.yearly_fee })}</p>
+  return (<div className="wrap max-w-2xl py-12"><p className="kicker">{t("v_kicker")}</p><h1 className="text-4xl">{t("v_title")}</h1><p className="mt-2 text-muted">{t("v_sub", { days: v.trial_days, monthly: v.monthly_fee, yearly: v.yearly_fee })}</p><AdvanceNote t={t} days={v.trial_days} className="mt-4" />
     {sp.e && <p className="mt-4 rounded-xl bg-soft p-3 text-sm font-semibold text-chilli">{MSG[sp.e] || MSG.invalid} {sp.e === "exists" && <Link href="/login?next=/street-vendors/join" className="underline">Sign in</Link>}</p>}
     <div className="mt-6"><CityPicker action="/street-vendors/join" current={geo.name} cities={cities} t={t} /></div>
     {!geo.live ? <LeadForm role="vendor" city={geo.name} t={t} areas={(await listAreas(geo.slug).catch(() => [])).map((a: any) => ({ name: a.name, pincode: a.pincode }))} /> :

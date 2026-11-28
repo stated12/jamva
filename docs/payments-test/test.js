@@ -65,5 +65,9 @@ const rc=await pays.reconcilePayments(); ok(rc.settled>=1&&orderOf(o).status==='
 console.log('M. Listing fee');
 T.restaurants.push({id:'rv',owner_id:'ov',name:'Chaat Cart',slug:'chaat',kind:'street_vendor',trial_until:null,listing_paid_until:null});
 r=await pays.createListingPayment(T.restaurants.find(x=>x.id==='rv'),'ov','monthly'); ok(r.amountPaise===23482,'vendor monthly 199 + 18% GST = 23482 paise'); pay=M.pay(r.razorpayOrderId,'captured'); await wh.POST(whReq(capEv(pay),'e14')); ok(!!T.restaurants.find(x=>x.id==='rv').listing_paid_until,'listing activated'); const d1=T.restaurants.find(x=>x.id==='rv').listing_paid_until; await wh.POST(whReq(capEv(pay),'e15')); ok(T.restaurants.find(x=>x.id==='rv').listing_paid_until===d1,'replayed event does not extend it twice');
+console.log('N. Rider Care Fund donation');
+r=await pays.createDonationPayment(250,'Asha','keep safe'); ok(r.ok&&r.amountPaise===25000,'donation of 250 rupees creates a 25000 paise order'); pay=M.pay(r.razorpayOrderId,'captured'); await wh.POST(whReq(capEv(pay),'e20')); await wh.POST(whReq(capEv(pay),'e21'));
+const dp=T.payments.find(p=>p.razorpay_order_id===r.razorpayOrderId); ok(dp.status==='paid','donation marked paid'); ok(notes.filter(n=>n[0]==='admin'&&n[1]==='Rider Care Fund donation').length===1,'admin told exactly once even if webhook repeats');
+ok((await pays.createDonationPayment(5,'','')).error==='range'&&(await pays.createDonationPayment(60000,'','')).error==='range','amounts outside 10-50000 refused');
 console.log('\nRESULT:',pass,'passed,',fail,'failed'); process.exit(fail?1:0);
 })().catch(e=>{console.error('HARNESS ERROR',e);process.exit(2)});

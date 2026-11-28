@@ -3,6 +3,7 @@ import { registerRestaurant } from "../actions";
 import { listAreas, listCities, resolveCity } from "@/lib/data";
 import CityPicker from "@/components/CityPicker";
 import { getT } from "@/lib/i18n";
+import AdvanceNote from "@/components/AdvanceNote";
 import LeadForm from "@/components/LeadForm";
 import { currentUser } from "@/lib/supabase-server";
 import { getListing } from "@/lib/pricing";
@@ -13,6 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const sp = await searchParams; const { t } = await getT(); const [areas, user, l, cities, geo] = await Promise.all([listAreas(), currentUser(), getListing(), listCities(), resolveCity(sp.city)]);
   return (<div className="wrap max-w-2xl py-12"><p className="kicker">Restaurant application</p><h1 className="text-4xl">List your restaurant on Jamva</h1><p className="mt-2 text-muted">Free for {l.trial_days} days, zero commission. We verify every restaurant before it goes live.</p>
     {sp.e && <p className="mt-4 rounded-xl bg-soft p-3 text-sm font-semibold text-chilli">{MSG[sp.e] || MSG.invalid} {sp.e === "exists" && <Link href="/login?next=/partner/register" className="underline">Sign in</Link>}</p>}
+    <AdvanceNote t={t} days={l.trial_days} className="mt-4" />
     <div className="mt-6"><CityPicker action="/partner/register" current={geo.name} cities={cities} t={t} /></div>
     {!geo.live ? <LeadForm role="restaurant" city={geo.name} t={t} areas={(await listAreas(geo.slug).catch(() => [])).map((a: any) => ({ name: a.name, pincode: a.pincode }))} /> :
     <form action={registerRestaurant} className="mt-6 space-y-6"><input type="hidden" name="city" value={geo.name} />

@@ -23,6 +23,16 @@ export async function createListingPayment(restaurant: any, userId: string, plan
   await db().from("payments").insert({ purpose: "listing", restaurant_id: restaurant.id, user_id: userId, amount_paise: total, gst_paise: gst, plan, razorpay_order_id: rz.id });
   return { ok: true as const, razorpayOrderId: rz.id, amountPaise: total, keyId: razorpayKeyId() };
 }
+export const DONATION_MIN = 10, DONATION_MAX = 50000; // rupees
+/** Rider Care Fund donation: no login needed. Amount is whole rupees. */
+export async function createDonationPayment(amountRupees: number, name: string, note: string) {
+  if (!razorpayConfigured()) return { ok: false as const, error: "unavailable" };
+  const amt = Math.floor(amountRupees); if (!(amt >= DONATION_MIN && amt <= DONATION_MAX)) return { ok: false as const, error: "range" };
+  const rz = await createRzpOrder(amt, "DON-" + Date.now().toString(36), { purpose: "donation" });
+  const ins = await db().from("payments").insert({ purpose: "donation", amount_paise: amt * 100, razorpay_order_id: rz.id, donor_name: name || null, donor_note: note || null });
+  if (ins.error) { console.error("[donate] could not record:", ins.error.message); return { ok: false as const, error: "unavailable" }; }
+  return { ok: true as const, razorpayOrderId: rz.id, amountPaise: amt * 100, keyId: razorpayKeyId() };
+}
 /** Idempotent settlement for both orders and listing fees. Called by the checkout callback, the webhook and the reconcile job.
  *  Safe to call many times and in any order: money is only ever counted once, and an order that missed its "paid" step is completed on a retry. */
 export async function settlePayment(razorpayOrderId: string, paymentId: string, method?: string, raw?: any) {
@@ -36,6 +46,7 @@ export async function settlePayment(razorpayOrderId: string, paymentId: string, 
   const { data: upd } = await db().from("payments").update({ status: "paid", razorpay_payment_id: paymentId, method: method || null, raw: raw || null, paid_at: new Date().toISOString() }).eq("id", p.id).in("status", ["created", "failed"]).select("id");
   if (!upd?.length) return;
   if (p.purpose === "order" && p.order_id) await markOrderPaid(p.order_id, paymentId);
+  if (p.purpose === "donation") await notifyAdmins({ title: "Rider Care Fund donation", body: `₹${p.amount_paise / 100} from ${p.donor_name || "a kind supporter"}.`, href: "/admin/donations" });
   if (p.purpose === "listing" && p.restaurant_id) {
     const { data: r } = await db().from("restaurants").select("name,owner_id,listing_paid_until,trial_until").eq("id", p.restaurant_id).maybeSingle();
     const t = todayIST(); const from = [r?.listing_paid_until, r?.trial_until, t].filter(Boolean).sort().pop() as string;

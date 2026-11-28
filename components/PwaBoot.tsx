@@ -7,7 +7,8 @@ export default function PwaBoot() {
   const path = usePathname() || ""; const [ev, setEv] = useState<any>(null); const [hide, setHide] = useState(true);
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-    const h = (e: any) => { e.preventDefault(); setEv(e); try { if (!localStorage.getItem("jv-install-dismissed")) setHide(false); } catch { setHide(false); } };
+    const h = (e: any) => { e.preventDefault(); window.__jvInstall = e; window.dispatchEvent(new Event("jv-install-ready")); setEv(e); try { if (!localStorage.getItem("jv-install-dismissed")) setHide(false); } catch { setHide(false); } };
+    if (window.__jvInstall) setEv(window.__jvInstall);
     window.addEventListener("beforeinstallprompt", h); return () => window.removeEventListener("beforeinstallprompt", h);
   }, []);
   if (hide || !ev || /^\/(partner|driver|drivers|street-vendors|admin)/.test(path)) return null;

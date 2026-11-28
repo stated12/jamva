@@ -7,6 +7,7 @@ import BillExample from "@/components/BillExample";
 import WaitlistForm from "@/components/WaitlistForm";
 import { VENTURES } from "@/components/Footer";
 import { getT } from "@/lib/i18n";
+import AdvanceNote from "@/components/AdvanceNote";
 export const dynamic = "force-dynamic";
 export default async function Home({ searchParams }: { searchParams: Promise<{ w?: string }> }) {
   const sp = await searchParams; const { t: tr } = await getT();
@@ -42,8 +43,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
       <div className="mt-8 grid gap-5 md:grid-cols-3">{[["1", tr("h_s1t"), tr("h_s1d")], ["2", tr("h_s2t"), tr("h_s2d")], ["3", tr("h_s3t"), tr("h_s3d")]].map(([n, t, d]) => (<div key={n} className="card p-6"><span className="font-display text-5xl text-kesar">{n}</span><h3 className="mt-2 text-2xl">{t}</h3><p className="mt-2 text-muted">{d}</p></div>))}</div></section>
 
     <section className="bg-ink py-14 text-white"><div className="wrap grid gap-8 md:grid-cols-2 md:items-center"><div><p className="kicker !text-kesar">{tr("h_ow_k")}</p><h2 className="mt-2 text-4xl">{tr("h_ow_t")}</h2>
-      <p className="mt-4 text-white/75">{tr("h_ow_p")}</p><div className="mt-6 flex gap-3"><Link href="/partner" className="btn btn-primary">{tr("h_see_pr")}</Link><Link href="/partner/register" className="btn border-white text-white hover:bg-white hover:text-ink">{tr("h_join_free")}</Link></div></div>
+      <p className="mt-4 text-white/75">{tr("h_ow_p")}</p><AdvanceNote t={tr} days={90} dark className="mt-5" /><div className="mt-6 flex gap-3"><Link href="/partner" className="btn btn-primary">{tr("h_see_pr")}</Link><Link href="/partner/register" className="btn border-white text-white hover:bg-white hover:text-ink">{tr("h_join_free")}</Link></div></div>
       <div className="grid grid-cols-3 gap-3 text-center"><div className="rounded-2xl bg-white/10 p-5"><p className="font-display text-4xl text-kesar">0%</p><p className="text-sm text-white/70">{tr("h_commission")}</p></div><div className="rounded-2xl bg-white/10 p-5"><p className="font-display text-4xl text-kesar">1</p><p className="text-sm text-white/70">{tr("h_yearly")}</p></div><div className="rounded-2xl bg-white/10 p-5"><p className="font-display text-4xl text-kesar">90</p><p className="text-sm text-white/70">{tr("h_days")}</p></div></div></div></section>
+
+    <section className="wrap py-14"><div className="card flex flex-col items-start gap-4 bg-[#FFF6E5] p-6 md:flex-row md:items-center md:justify-between md:p-10"><div className="max-w-2xl"><p className="kicker">❤️ {tr("dn_nav")}</p><h2 className="mt-2 text-3xl md:text-4xl">{tr("dn_title")}</h2><p className="mt-3 text-[#4a3d33]">{tr("dn_lead")}</p></div><Link href="/donate" className="btn btn-primary whitespace-nowrap">{tr("dn_btn")}</Link></div></section>
 
     <section className="wrap py-14"><div className="card grid gap-8 p-6 md:grid-cols-3 md:p-10"><div className="md:col-span-1"><Image src="/founder/avdhesh-kumbhar.jpg" alt="Avdhesh Kumbhar, founder of Jamva" width={400} height={500} className="aspect-[4/5] w-full rounded-2xl object-cover" /></div>
       <div className="md:col-span-2"><p className="kicker">{tr("h_fd")}</p><h2 className="mt-2 text-4xl">Avdhesh Kumbhar</h2><p className="mt-1 font-semibold text-muted">Founder, ORIVANA Global Foundation</p>
