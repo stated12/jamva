@@ -8,6 +8,7 @@ import Footer from "@/components/Footer";
 import { CartProvider } from "@/components/Cart";
 import { CartBar } from "@/components/CartLink";
 import PwaBoot from "@/components/PwaBoot";
+import SubmitFix from "@/components/SubmitFix";
 import { LangProvider } from "@/components/Lang";
 import { SITE_URL } from "@/lib/env";
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
@@ -23,5 +24,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#F08A00", width: "device-width", initialScale: 1 };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
-  return (<html lang={lang} className={`${fraunces.variable} ${jakarta.variable} ${deva.variable} ${guj.variable}`}><body><LangProvider lang={lang}><CartProvider><Header /><main className="min-h-[70vh]">{children}</main><Footer /><CartBar /><PwaBoot /></CartProvider></LangProvider><Analytics /></body></html>);
+  return (<html lang={lang} className={`${fraunces.variable} ${jakarta.variable} ${deva.variable} ${guj.variable}`}><body><LangProvider lang={lang}><CartProvider><Header /><main className="min-h-[70vh]">{children}</main><Footer /><CartBar /><PwaBoot /><SubmitFix /></CartProvider></LangProvider><Analytics /></body></html>);
 }

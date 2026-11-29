@@ -7,6 +7,7 @@ import LocationUpdate from "@/components/LocationUpdate";
 import InstallApp from "@/components/InstallApp";
 import { getT } from "@/lib/i18n";
 import { pick, STATUS_TRI, type Tri } from "@/lib/pick";
+import { sweepStaleOrders } from "@/lib/orders";
 import { orderAction, toggleOpen, updateRestaurant } from "../actions";
 import NewOrderAlert from "@/components/NewOrderAlert";
 import AdvanceNote from "@/components/AdvanceNote";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const STEPK: Record<string, string> = { placed: "p_accept", accepted: "p_start", preparing: "p_ready" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ welcome?: string; saved?: string; paid?: string; err?: string }> }) {
-  const sp = await searchParams; const { t, lang } = await getT(); const L = (a: Tri) => pick(lang, a); const SL = (st: string) => STATUS_TRI[st] ? pick(lang, STATUS_TRI[st]) : st; const { r } = await requireRestaurant(); const vendor = r.kind === "street_vendor"; const l = await getListing(); const vl = await getVendorListing();
+  await sweepStaleOrders(); const sp = await searchParams; const { t, lang } = await getT(); const L = (a: Tri) => pick(lang, a); const SL = (st: string) => STATUS_TRI[st] ? pick(lang, STATUS_TRI[st]) : st; const { r } = await requireRestaurant(); const vendor = r.kind === "street_vendor"; const l = await getListing(); const vl = await getVendorListing();
   const { data: orders } = await db().from("orders").select("*, drivers:jm_drivers(name,phone)").eq("restaurant_id", r.id).neq("status", "pending_payment").order("created_at", { ascending: false }).limit(40);
   const { data: dl } = await db().from("orders").select("subtotal_paise,delivered_at").eq("restaurant_id", r.id).eq("status", "delivered").limit(5000);
   const dayKey = (d: any) => new Date(new Date(d).getTime() + 19800000).toISOString().slice(0, 10); const todayK = dayKey(new Date());

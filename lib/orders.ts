@@ -57,7 +57,7 @@ export async function setOrderStatus(orderId: string, status: string, note?: str
   if (status === "delivered" && o.driver_id) await db().from("orders").update({ driver_pay_paise: riderPay(o.delivery_fee_paise, await getDriverCfg()) }).eq("id", orderId);
   await db().from("order_events").insert({ order_id: orderId, status, note: note || null });
   const rn = (o as any).restaurants?.name; const R: [string, string, string] = [rn || "Restaurant", rn || "रेस्टोरेंट", rn || "રેસ્ટોરન્ટ"];
-  const msg: Record<string, [string, string, string]> = { accepted: [`${R[0]} accepted your order`, `${R[1]} ने आपका ऑर्डर स्वीकार किया`, `${R[2]} એ તમારો ઓર્ડર સ્વીકાર્યો`], preparing: [`${R[0]} is preparing your food`, `${R[1]} आपका खाना तैयार कर रहा है`, `${R[2]} તમારું ખાવાનું તૈયાર કરી રહ્યું છે`], ready: [`${R[0]} has your order ready for pickup`, `${R[1]} में आपका ऑर्डर पिकअप के लिए तैयार है`, `${R[2]} માં તમારો ઓર્ડર પિકઅપ માટે તૈયાર છે`], picked_up: ["Your order is on its way", "आपका ऑर्डर रास्ते में है", "તમારો ઓર્ડર રસ્તામાં છે"], delivered: ["Your order was delivered. Enjoy your meal!", "आपका ऑर्डर पहुँच गया। भोजन का आनंद लें!", "તમારો ઓર્ડર પહોંચી ગયો. ભોજનનો આનંદ માણો!"], rejected: [`${R[0]} could not accept your order`, `${R[1]} आपका ऑर्डर स्वीकार नहीं कर सका`, `${R[2]} તમારો ઓર્ડર સ્વીકારી શક્યું નહીં`], cancelled: ["Order cancelled", "ऑर्डर रद्द हुआ", "ઓર્ડર રદ થયો"] };
+  const msg: Record<string, [string, string, string]> = { accepted: [`${R[0]} accepted your order`, `${R[1]} ने आपका ऑर्डर स्वीकार किया`, `${R[2]} એ તમારો ઓર્ડર સ્વીકાર્યો`], preparing: [`${R[0]} is preparing your food`, `${R[1]} आपका खाना तैयार कर रहा है`, `${R[2]} તમારું ખાવાનું તૈયાર કરી રહ્યું છે`], ready: [`${R[0]} has your order ready for pickup`, `${R[1]} में आपका ऑर्डर पिकअप के लिए तैयार है`, `${R[2]} માં તમારો ઓર્ડર પિકઅપ માટે તૈયાર છે`], picked_up: ["Your order is on its way", "आपका ऑर्डर रास्ते में है", "તમારો ઓર્ડર રસ્તામાં છે"], delivered: ["Your order was delivered. Enjoy your meal!", "आपका ऑर्डर पहुँच गया। भोजन का आनंद लें!", "તમારો ઓર્ડર પહોંચી ગયો. ભોજનનો આનંદ માણો!"], cancelled: [`was cancelled`, `रद्द हो गया`, `રદ થયો`], rejected: [`${R[0]} could not accept your order`, `${R[1]} आपका ऑर्डर स्वीकार नहीं कर सका`, `${R[2]} તમારો ઓર્ડર સ્વીકારી શક્યું નહીં`], cancelled: ["Order cancelled", "ऑर्डर रद्द हुआ", "ઓર્ડર રદ થયો"] };
   if (msg[status]) await notify(o.customer_id, { title: [`Order ${o.code}: ${msg[status][0]}`, `ऑर्डर ${o.code}: ${msg[status][1]}`, `ઓર્ડર ${o.code}: ${msg[status][2]}`], body: note || undefined, href: `/order/${o.code}` });
   // Rider side: offer new orders to riders, tell the assigned rider when food is ready, release them if the order dies.
   const riderUser = o.driver_id ? (await db().from("drivers").select("user_id").eq("id", o.driver_id).maybeSingle()).data?.user_id : null;
@@ -68,5 +68,26 @@ export async function setOrderStatus(orderId: string, status: string, note?: str
     else if (!isPickup) await announceToDrivers(o);
   }
   if ((status === "rejected" || status === "cancelled") && riderUser) await notify(riderUser, { title: [`Order ${o.code} was cancelled`, `ऑर्डर ${o.code} रद्द हो गया`, `ઓર્ડર ${o.code} રદ થયો`], body: ["No pickup needed. Nothing is owed by you.", "पिकअप की ज़रूरत नहीं। आप पर कुछ बकाया नहीं।", "પિકઅપની જરૂર નથી. તમારા પર કંઈ બાકી નથી."], href: "/driver" });
-  if ((status === "rejected" || status === "cancelled") && o.payment_status === "paid") await refundOrder(orderId);
+  if ((status === "rejected" || status === "cancelled") && o.payment_status === "paid") {
+    await refundOrder(orderId);
+    const { data: ro } = await db().from("orders").select("total_paise,payment_status,payment_method").eq("id", orderId).maybeSingle();
+    if (ro?.payment_method === "online") await notify(o.customer_id, ro.payment_status === "refunded"
+      ? { title: [`Refund started for order ${o.code}`, `ऑर्डर ${o.code} का रिफंड शुरू हुआ`, `ઓર્ડર ${o.code} નો રિફંડ શરૂ થયો`], body: [`${rupees(ro.total_paise)} is on its way back to your original payment method. Banks take 5 to 7 working days.`, `${rupees(ro.total_paise)} आपके मूल भुगतान तरीके में वापस भेजा जा रहा है। बैंक को 5 से 7 कार्यदिवस लगते हैं।`, `${rupees(ro.total_paise)} તમારા મૂળ ચુકવણી માધ્યમમાં પાછા મોકલાઈ રહ્યા છે. બેંકને 5 થી 7 કાર્યદિવસ લાગે છે.`], href: `/order/${o.code}` }
+      : { title: [`Refund pending for order ${o.code}`, `ऑर्डर ${o.code} का रिफंड लंबित है`, `ઓર્ડર ${o.code} નો રિફંડ બાકી છે`], body: [`Jamva will refund ${rupees(ro.total_paise)} shortly. You do not need to do anything.`, `Jamva जल्द ${rupees(ro.total_paise)} रिफंड करेगा। आपको कुछ करने की ज़रूरत नहीं।`, `Jamva ટૂંક સમયમાં ${rupees(ro.total_paise)} રિફંડ કરશે. તમારે કંઈ કરવાની જરૂર નથી.`], href: `/order/${o.code}` });
+  }
+}
+
+let lastSweep = 0;
+/** Orders the restaurant never answered within 20 minutes are cancelled here (not silently in SQL), so the customer and the restaurant are notified and a paid order is refunded at once. Safe to call often. */
+export async function sweepStaleOrders() {
+  if (Date.now() - lastSweep < 60000) return; lastSweep = Date.now();
+  try {
+    const cutoff = new Date(Date.now() - 20 * 60000).toISOString();
+    const { data } = await db().from("orders").select("id,code,restaurant_id").eq("status", "placed").lt("placed_at", cutoff).limit(20);
+    for (const o of data || []) {
+      const bad = await setOrderStatus(o.id, "cancelled", "Restaurant did not respond in time"); if (bad) continue;
+      const { data: r } = await db().from("restaurants").select("owner_id,name").eq("id", o.restaurant_id).maybeSingle();
+      if (r?.owner_id) await notify(r.owner_id, { title: [`Order ${o.code} expired`, `ऑर्डर ${o.code} की समय-सीमा खत्म`, `ઓર્ડર ${o.code} ની સમય-મર્યાદા પૂરી`], body: ["It was not accepted within 20 minutes, so it was cancelled and the customer was refunded.", "20 मिनट में स्वीकार नहीं हुआ, इसलिए रद्द कर ग्राहक को रिफंड किया गया।", "20 મિનિટમાં સ્વીકાર્યો નહીં, તેથી રદ કરી ગ્રાહકને રિફંડ કર્યું."], href: "/partner/dashboard" });
+    }
+  } catch (e: any) { console.error("[sweep]", e?.message || e); }
 }

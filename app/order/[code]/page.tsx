@@ -9,10 +9,11 @@ import RealtimeRefresh from "@/components/RealtimeRefresh";
 import LiveRiderMap from "@/components/LiveRiderMap";
 import PushButton from "@/components/PushButton";
 import { getT } from "@/lib/i18n";
+import { sweepStaleOrders } from "@/lib/orders";
 export const metadata = { title: "Your order" };
 export const dynamic = "force-dynamic";
 export default async function Page({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ paid?: string }> }) {
-  const { code } = await params; const sp = await searchParams; const { t, lang } = await getT(); const L = (a: Tri) => pick(lang, a); const p = await requireUser(`/order/${code}`);
+  await sweepStaleOrders(); const { code } = await params; const sp = await searchParams; const { t, lang } = await getT(); const L = (a: Tri) => pick(lang, a); const p = await requireUser(`/order/${code}`);
   const { data: o } = await db().from("orders").select("*, restaurants:jm_restaurants(name,slug,phone,address,lat,lng), drivers:jm_drivers(name,phone,vehicle)").eq("code", code).eq("customer_id", p.id).maybeSingle(); if (!o) notFound();
   const { data: items } = await db().from("order_items").select("*").eq("order_id", o.id);
   const live = !["delivered", "cancelled", "rejected"].includes(o.status); const dead = o.status === "cancelled" || o.status === "rejected";

@@ -84,7 +84,9 @@ export async function deleteItem(fd: FormData) {
 /** Restaurant moves an order forward. In phase 1 the restaurant (or Jamva admin) also marks pickup and delivery; the driver app will take over those two steps. */
 export async function orderAction(fd: FormData) {
   const { r } = await requireRestaurant(); const id = clean(fd.get("id"), 40), act = clean(fd.get("act"), 20);
-  const { data: o } = await db().from("orders").select("id,status").eq("id", id).eq("restaurant_id", r.id).maybeSingle(); if (!o) return;
+  const { data: o } = await db().from("orders").select("id,status").eq("id", id).eq("restaurant_id", r.id).maybeSingle();
+  if (!o) redirect("/partner/dashboard?err=" + encodeURIComponent("Order not found for this restaurant (id " + (id || "empty") + ")"));
+  if (!act) redirect("/partner/dashboard?err=" + encodeURIComponent("The button tap was not received. Please refresh and try again."));
   let bad: string | undefined;
   if (act === "reject" && o.status === "placed") bad = await setOrderStatus(o.id, "rejected", clean(fd.get("reason"), 120) || "Restaurant could not accept this order");
   else if (act === "next" && NEXT_STATUS[o.status]) bad = await setOrderStatus(o.id, NEXT_STATUS[o.status]);
@@ -92,6 +94,7 @@ export async function orderAction(fd: FormData) {
   else if (act === "handover" && o.status === "ready") { const { data: po } = await db().from("orders").select("address").eq("id", o.id).maybeSingle(); if ((po?.address as any)?.pickup) bad = await setOrderStatus(o.id, "delivered", undefined, true); } // self pickup: customer collected it
   else if (act === "delivered" && o.status === "picked_up") bad = await setOrderStatus(o.id, "delivered");
   revalidatePath("/partner/dashboard");
+  if (!bad) { const { data: after } = await db().from("orders").select("status").eq("id", id).maybeSingle(); if (after?.status === o.status && act !== "reject") bad = `Order is still "${o.status}" after tapping "${act}".`; }
   if (bad) redirect("/partner/dashboard?err=" + encodeURIComponent(bad.slice(0, 200)));
 }
 

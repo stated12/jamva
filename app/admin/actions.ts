@@ -19,7 +19,7 @@ async function bounce(msg?: string): Promise<void> {
 export async function reconcileNow() { await requireAdmin(); await reconcilePayments(); revalidatePath("/admin/health"); }
 export async function restaurantDecision(fd: FormData) {
   await requireAdmin(); const id = clean(fd.get("id"), 40), act = clean(fd.get("act"), 20), note = clean(fd.get("note"), 300) || null;
-  const { data: r } = await db().from("restaurants").select("id,name,owner_id,trial_until,kind").eq("id", id).maybeSingle(); if (!r) return;
+  const { data: r } = await db().from("restaurants").select("id,name,owner_id,trial_until,kind").eq("id", id).maybeSingle(); if (!r) return bounce("Restaurant not found."); if (!act) return bounce("The button tap was not received. Refresh and try again.");
   if (act === "approve") {
     const l = r.kind === "street_vendor" ? await getVendorListing() : await getListing(); const d = new Date(todayIST() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + (l.trial_days || 90));
     const up = await db().from("restaurants").update({ status: "approved", approved_at: new Date().toISOString(), trial_until: r.trial_until || d.toISOString().slice(0, 10), admin_note: note }).eq("id", id).select("id,status").maybeSingle();
