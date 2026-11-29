@@ -17,7 +17,7 @@ export async function markOrderPaid(orderId: string, paymentId: string) {
 }
 export async function announceNewOrder(o: any) {
   const r = o.restaurants;
-  await notify(r?.owner_id, { title: [`New order ${o.code}`, `नया ऑर्डर ${o.code}`, `નવો ઓર્ડર ${o.code}`], body: o.payment_method === "cod" ? [`${rupees(o.total_paise)} · Cash on delivery. Please accept it.`, `${rupees(o.total_paise)} · कैश ऑन डिलीवरी। कृपया स्वीकार करें।`, `${rupees(o.total_paise)} · કેશ ઓન ડિલિવરી. કૃપા કરીને સ્વીકારો.`] : [`${rupees(o.total_paise)} · Paid online. Please accept it.`, `${rupees(o.total_paise)} · ऑनलाइन भुगतान हो चुका। कृपया स्वीकार करें।`, `${rupees(o.total_paise)} · ઑનલાઇન ચુકવણી થઈ ગઈ. કૃપા કરીને સ્વીકારો.`], href: "/partner/dashboard" });
+  await notify(r?.owner_id, { title: [`New order ${o.code}`, `नया ऑर्डर ${o.code}`, `નવો ઓર્ડર ${o.code}`], body: o.payment_method === "cod" ? [`${rupees(o.total_paise)} · Cash on delivery. Please accept it.`, `${rupees(o.total_paise)} · कैश ऑन डिलीवरी। कृपया स्वीकार करें।`, `${rupees(o.total_paise)} · કેશ ઓન ડિલિવરી. કૃપા કરીને સ્વીકારો.`] : [`${rupees(o.total_paise)} · Paid online. Please accept it.`, `${rupees(o.total_paise)} · ऑनलाइन भुगतान हो चुका। कृपया स्वीकार करें।`, `${rupees(o.total_paise)} · ઑનલાઇન ચુકવણી થઈ ગઈ. કૃપા કરીને સ્વીકારો.`], href: `/partner/dashboard?order=${o.code}#o-${o.code}` });
   await whatsappOrder(r?.whatsapp || r?.phone, o.code, o.total_paise);
   await notify(o.customer_id, { title: [`Order ${o.code} placed`, `ऑर्डर ${o.code} दे दिया गया`, `ઓર્ડર ${o.code} આપ્યો`], body: [`${r?.name || "The restaurant"} will confirm shortly.`, `${r?.name || "रेस्टोरेंट"} जल्द ही पुष्टि करेगा।`, `${r?.name || "રેસ્ટોરન્ટ"} જલદી પુષ્ટિ કરશે.`], href: `/order/${o.code}` });
 }
