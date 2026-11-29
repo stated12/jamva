@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { clean, todayIST } from "@/lib/format";
@@ -8,6 +10,11 @@ import { notify } from "@/lib/notify";
 import { refundOrder, setOrderStatus } from "@/lib/orders";
 import { announceToDrivers } from "@/lib/drivers";
 import { reconcilePayments } from "@/lib/payments";
+/** Sends the admin back to the page they clicked from, with the database error (if any) shown in a banner. */
+async function bounce(msg?: string): Promise<never> {
+  let path = "/admin"; try { const ref = (await headers()).get("referer"); if (ref) { const u = new URL(ref); if (u.pathname.startsWith("/admin")) path = u.pathname; } } catch { /* ignore */ }
+  redirect(msg ? `${path}?err=${encodeURIComponent(msg.slice(0, 300))}` : `${path}?ok=1`);
+}
 /** Admin button: ask Razorpay about recent unpaid payments and settle any that were really paid. */
 export async function reconcileNow() { await requireAdmin(); await reconcilePayments(); revalidatePath("/admin/health"); }
 export async function restaurantDecision(fd: FormData) {
@@ -15,15 +22,16 @@ export async function restaurantDecision(fd: FormData) {
   const { data: r } = await db().from("restaurants").select("id,name,owner_id,trial_until,kind").eq("id", id).maybeSingle(); if (!r) return;
   if (act === "approve") {
     const l = r.kind === "street_vendor" ? await getVendorListing() : await getListing(); const d = new Date(todayIST() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + (l.trial_days || 90));
-    await db().from("restaurants").update({ status: "approved", approved_at: new Date().toISOString(), trial_until: r.trial_until || d.toISOString().slice(0, 10), admin_note: note }).eq("id", id);
-    await notify(r.owner_id, { title: `${r.name} is approved`, body: `You have ${l.trial_days} days of free listing. Add your menu and tap Open to start receiving orders.`, href: "/partner/menu" });
+    const up = await db().from("restaurants").update({ status: "approved", approved_at: new Date().toISOString(), trial_until: r.trial_until || d.toISOString().slice(0, 10), admin_note: note }).eq("id", id).select("id,status").maybeSingle();
+    if (up.error || up.data?.status !== "approved") { console.error("[admin] approve failed", up.error?.message); return bounce(up.error?.message || "The restaurant could not be approved (no row updated)."); }
+    await notify(r.owner_id, { title: [`${r.name} is approved`, `${r.name} को मंज़ूरी मिल गई`, `${r.name} ને મંજૂરી મળી ગઈ`], body: [`You have ${l.trial_days} days of free listing. Add your menu and tap Open to start receiving orders.`, `आपके पास ${l.trial_days} दिन की मुफ़्त लिस्टिंग है। मेन्यू जोड़ें और ऑर्डर पाने के लिए Open दबाएँ।`, `તમારી પાસે ${l.trial_days} દિવસની મફત લિસ્ટિંગ છે. મેનુ ઉમેરો અને ઓર્ડર મેળવવા Open દબાવો.`], href: "/partner/menu" });
   } else if (act === "open" || act === "close") {
-    await db().from("restaurants").update({ is_open: act === "open" }).eq("id", id).eq("status", "approved");
+    const up = await db().from("restaurants").update({ is_open: act === "open" }).eq("id", id).eq("status", "approved"); if (up.error) return bounce(up.error.message);
   } else if (act === "reject" || act === "suspend") {
-    await db().from("restaurants").update({ status: act === "reject" ? "rejected" : "suspended", is_open: false, admin_note: note }).eq("id", id);
-    await notify(r.owner_id, { title: act === "reject" ? `${r.name}: application not approved` : `${r.name} is suspended`, body: note || "Please contact Jamva support.", href: "/partner/dashboard" });
+    const up = await db().from("restaurants").update({ status: act === "reject" ? "rejected" : "suspended", is_open: false, admin_note: note }).eq("id", id); if (up.error) return bounce(up.error.message);
+    await notify(r.owner_id, { title: act === "reject" ? [`${r.name}: application not approved`, `${r.name}: आवेदन मंज़ूर नहीं हुआ`, `${r.name}: અરજી મંજૂર થઈ નથી`] : [`${r.name} is suspended`, `${r.name} निलंबित है`, `${r.name} સસ્પેન્ડ છે`], body: note || ["Please contact Jamva support.", "कृपया Jamva सहायता से संपर्क करें।", "કૃપા કરીને Jamva સપોર્ટનો સંપર્ક કરો."], href: "/partner/dashboard" });
   }
-  revalidatePath("/admin/restaurants"); revalidatePath("/admin/leads");
+  revalidatePath("/admin/restaurants"); revalidatePath("/admin/leads"); return bounce();
 }
 export async function adminOrderAction(fd: FormData) {
   await requireAdmin(); const id = clean(fd.get("id"), 40), act = clean(fd.get("act"), 20);
@@ -44,20 +52,21 @@ export async function driverDecision(fd: FormData) {
   await requireAdmin(); const id = clean(fd.get("id"), 40), act = clean(fd.get("act"), 20), note = clean(fd.get("note"), 300) || null;
   const { data: d } = await db().from("drivers").select("id,name,user_id").eq("id", id).maybeSingle(); if (!d) return;
   if (act === "approve") {
-    await db().from("drivers").update({ status: "active", approved_at: new Date().toISOString(), admin_note: note }).eq("id", id);
-    await notify(d.user_id, { title: "You are approved as a Jamva rider", body: "Open the rider app, go online and take your first delivery.", href: "/driver" });
+    const up = await db().from("drivers").update({ status: "active", approved_at: new Date().toISOString(), admin_note: note }).eq("id", id).select("id,status").maybeSingle();
+    if (up.error || up.data?.status !== "active") { console.error("[admin] rider approve failed", up.error?.message); return bounce(up.error?.message || "The rider could not be approved (no row updated)."); }
+    await notify(d.user_id, { title: ["You are approved as a Jamva rider", "आपको Jamva राइडर के रूप में मंज़ूरी मिल गई", "તમને Jamva રાઇડર તરીકે મંજૂરી મળી ગઈ"], body: ["Open the rider app, go online and take your first delivery.", "राइडर ऐप खोलें, ऑनलाइन हों और अपनी पहली डिलीवरी लें।", "રાઇડર એપ ખોલો, ઑનલાઇન થાઓ અને તમારી પહેલી ડિલિવરી લો."], href: "/driver" });
   } else if (act === "block") {
-    await db().from("drivers").update({ status: "blocked", is_online: false, admin_note: note }).eq("id", id);
-    await notify(d.user_id, { title: "Your rider account is not active", body: note || "Please contact Jamva support.", href: "/driver" });
+    const up = await db().from("drivers").update({ status: "blocked", is_online: false, admin_note: note }).eq("id", id); if (up.error) return bounce(up.error.message);
+    await notify(d.user_id, { title: ["Your rider account is not active", "आपका राइडर खाता सक्रिय नहीं है", "તમારું રાઇડર ખાતું સક્રિય નથી"], body: note || ["Please contact Jamva support.", "कृपया Jamva सहायता से संपर्क करें।", "કૃપા કરીને Jamva સપોર્ટનો સંપર્ક કરો."], href: "/driver" });
   }
-  revalidatePath("/admin/drivers"); revalidatePath("/admin/leads");
+  revalidatePath("/admin/drivers"); revalidatePath("/admin/leads"); return bounce();
 }
 export async function driverLedgerEntry(fd: FormData) {
   await requireAdmin(); const id = clean(fd.get("id"), 40), kind = clean(fd.get("kind"), 20), amount = Math.round(Number(fd.get("amount")) * 100);
   if (!["payout", "cash_deposit"].includes(kind) || !(amount > 0) || amount > 100000000) return;
   const { data: d } = await db().from("drivers").select("id,user_id").eq("id", id).maybeSingle(); if (!d) return;
   await db().from("driver_ledger").insert({ driver_id: id, kind, amount_paise: amount, note: clean(fd.get("note"), 120) || null });
-  await notify(d.user_id, { title: kind === "payout" ? "Payout sent to you" : "Cash deposit recorded", body: `₹${(amount / 100).toLocaleString("en-IN")} recorded in your earnings.`, href: "/driver/earnings" });
+  await notify(d.user_id, { title: kind === "payout" ? ["Payout sent to you", "आपको भुगतान भेजा गया", "તમને ચુકવણી મોકલી"] : ["Cash deposit recorded", "नकद जमा दर्ज हुआ", "રોકડ જમા નોંધાઈ"], body: [`₹${(amount / 100).toLocaleString("en-IN")} recorded in your earnings.`, `₹${(amount / 100).toLocaleString("en-IN")} आपकी कमाई में दर्ज हुआ।`, `₹${(amount / 100).toLocaleString("en-IN")} તમારી કમાણીમાં નોંધાયા.`], href: "/driver/earnings" });
   revalidatePath("/admin/drivers");
 }
 export async function adminAssignDriver(fd: FormData) {
@@ -68,8 +77,8 @@ export async function adminAssignDriver(fd: FormData) {
   const { data: d } = await db().from("drivers").select("id,name,user_id,status").eq("id", driverId).maybeSingle(); if (!d || d.status !== "active") return;
   await db().from("orders").update({ driver_id: d.id, driver_assigned_at: new Date().toISOString() }).eq("id", id);
   await db().from("order_events").insert({ order_id: id, status: o.status, note: `Rider assigned by Jamva: ${d.name}` });
-  await notify(d.user_id, { title: `Delivery ${o.code} assigned to you`, body: `Pick up from ${o.restaurants?.name || "the restaurant"}.`, href: "/driver" });
-  await notify(o.customer_id, { title: `Order ${o.code}: ${d.name} will deliver it`, body: "You can call your rider from the order page.", href: `/order/${o.code}` });
+  await notify(d.user_id, { title: [`Delivery ${o.code} assigned to you`, `डिलीवरी ${o.code} आपको सौंपी गई`, `ડિલિવરી ${o.code} તમને સોંપાઈ`], body: [`Pick up from ${o.restaurants?.name || "the restaurant"}.`, `${o.restaurants?.name || "रेस्टोरेंट"} से उठाएँ।`, `${o.restaurants?.name || "રેસ્ટોરન્ટ"} પરથી લો.`], href: "/driver" });
+  await notify(o.customer_id, { title: [`Order ${o.code}: ${d.name} will deliver it`, `ऑर्डर ${o.code}: ${d.name} डिलीवर करेंगे`, `ઓર્ડર ${o.code}: ${d.name} ડિલિવર કરશે`], body: ["You can call your rider from the order page.", "आप ऑर्डर पेज से अपने राइडर को कॉल कर सकते हैं।", "તમે ઓર્ડર પેજ પરથી તમારા રાઇડરને કૉલ કરી શકો છો."], href: `/order/${o.code}` });
   revalidatePath("/admin/orders");
 }
 export async function leadUpdate(fd: FormData) {

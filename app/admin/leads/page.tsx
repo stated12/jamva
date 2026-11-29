@@ -3,8 +3,9 @@ import { loadLeads } from "@/lib/leads";
 import { listCities } from "@/lib/data";
 import { dayFmt } from "@/lib/format";
 import { restaurantDecision, driverDecision, leadUpdate } from "../actions";
+import AdminFlash from "@/components/AdminFlash";
 export const dynamic = "force-dynamic";
-type SP = { role?: string; city?: string; status?: string; fssai?: string; q?: string };
+type SP = { err?: string; ok?: string; role?: string; city?: string; status?: string; fssai?: string; q?: string };
 const ROLES: [string, string][] = [["", "All roles"], ["restaurant", "Restaurants"], ["vendor", "Street vendors"], ["driver", "Delivery partners"]];
 const STATUSES = ["Pending", "Approved", "Live", "Waitlisted", "Rejected"];
 export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
@@ -15,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const demand = cityNames.map((c) => ({ c, live: liveCities.has(c.toLowerCase()), r: all.filter((l) => l.city === c && l.role === "restaurant").length, v: all.filter((l) => l.city === c && l.role === "vendor").length, d: all.filter((l) => l.city === c && l.role === "driver").length })).sort((a, b) => b.r + b.v + b.d - (a.r + a.v + a.d));
   const qs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
   const tiles: [string, number][] = [["Restaurants (Ahmedabad)", by("restaurant", (c) => liveCities.has(c))], ["Street vendors (Ahmedabad)", by("vendor", (c) => liveCities.has(c))], ["Delivery partners (Ahmedabad)", by("driver", (c) => liveCities.has(c))], ["Waitlist: other cities", all.filter((l) => l.status === "Waitlisted").length]];
-  return (<div><h1 className="text-3xl">Registrations and leads</h1>
+  return (<div><h1 className="text-3xl">Registrations and leads</h1><div className="mt-3"><AdminFlash err={sp.err} ok={sp.ok} /></div>
     <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{tiles.map(([l, v]) => <div key={l} className="card p-4"><p className="text-xs font-bold text-muted">{l}</p><p className="font-display text-3xl">{v}</p></div>)}</div>
     <details className="card mt-4 p-4"><summary className="cursor-pointer font-extrabold">Demand by city</summary><table className="mt-3 w-full text-left text-sm"><thead><tr className="text-muted"><th className="py-1">City</th><th>Restaurants</th><th>Vendors</th><th>Riders</th><th>Status</th></tr></thead><tbody>{demand.map((d) => <tr key={d.c} className="border-t border-line"><td className="py-1 font-bold">{d.c}</td><td>{d.r}</td><td>{d.v}</td><td>{d.d}</td><td>{d.live ? "Live" : "Waitlist"}</td></tr>)}{!demand.length && <tr><td className="py-2 text-muted" colSpan={5}>No data yet.</td></tr>}</tbody></table></details>
     <form className="mt-4 grid gap-2 md:grid-cols-6"><input name="q" defaultValue={sp.q} placeholder="Search name, phone, area, PIN" className="input md:col-span-2" />

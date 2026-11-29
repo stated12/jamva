@@ -2,14 +2,16 @@ import { db } from "@/lib/db";
 import { driverBalance } from "@/lib/drivers";
 import { rupees, dateFmt } from "@/lib/format";
 import { driverDecision, driverLedgerEntry } from "../actions";
+import AdminFlash from "@/components/AdminFlash";
 export const dynamic = "force-dynamic";
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ err?: string; ok?: string }> }) {
+  const sp = await searchParams;
   const { data } = await db().from("drivers").select("*, areas:jm_areas(name)").order("created_at", { ascending: false }).limit(200);
   const list: any[] = data || [];
   const bal = await Promise.all(list.map((d) => (d.status === "active" ? driverBalance(d.id) : Promise.resolve(null))));
   const order = { pending: 0, active: 1, blocked: 2 } as Record<string, number>;
   const rows = list.map((d, i) => ({ d, b: bal[i] })).sort((x, y) => (order[x.d.status] ?? 3) - (order[y.d.status] ?? 3));
-  return (<div><h1 className="text-3xl">Riders</h1><ul className="mt-4 space-y-3">{rows.map(({ d, b }) => (<li key={d.id} className="card p-4">
+  return (<div><h1 className="text-3xl">Riders</h1><div className="mt-3"><AdminFlash err={sp.err} ok={sp.ok} /></div><ul className="mt-4 space-y-3">{rows.map(({ d, b }) => (<li key={d.id} className="card p-4">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-extrabold">{d.name} <span className="chip ml-1">{d.status}</span>{d.is_online && <span className="chip ml-1 bg-leaf-soft text-leaf">online</span>}</p>
       <p className="text-sm text-muted">{d.phone} · {d.vehicle} {d.vehicle_no} · licence {d.licence_no || "—"} · {d.areas?.name || "—"} · applied {dateFmt(d.created_at)}</p><p className="text-sm text-muted">UPI {d.upi_id || "—"} · bank {d.bank_account ? `${d.bank_account} (${d.bank_ifsc || ""})` : "—"}</p></div>
       <form action={driverDecision} className="flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={d.id} /><input name="note" placeholder="Note to rider (optional)" className="input !w-48 !py-2 text-sm" />
