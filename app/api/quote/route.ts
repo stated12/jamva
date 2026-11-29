@@ -6,6 +6,10 @@ export const dynamic = "force-dynamic";
 /** Public fee preview for the cart. The real price is always recomputed when the order is placed. */
 export async function POST(req: Request) {
   let b: any; try { b = await req.json(); } catch { return NextResponse.json({ ok: false }, { status: 400 }); }
+  if (b.probe) { // does this restaurant offer self pickup? (tolerates the column not existing yet)
+    const x = await db().from("restaurants").select("name,address,pickup_enabled").eq("slug", String(b.restaurant || "")).eq("status", "approved").maybeSingle();
+    return NextResponse.json({ ok: true, pickupAvailable: !x.error && !!x.data && x.data.pickup_enabled !== false, name: x.data?.name || "", address: x.data?.address || "" });
+  }
   const { data: r } = await db().from("restaurants").select("lat,lng,areas:jm_areas(lat,lng)").eq("slug", String(b.restaurant || "")).eq("status", "approved").maybeSingle();
   const a = await findArea(String(b.areaSlug || ""));
   if (!r) return NextResponse.json({ ok: false }, { status: 404 });

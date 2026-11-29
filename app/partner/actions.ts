@@ -50,7 +50,9 @@ export async function updateRestaurant(fd: FormData) {
     min_order_paise: Math.max(0, Math.round((Number(fd.get("min_order")) || 0) * 100)), phone: normPhone(clean(fd.get("phone"), 20)) || r.phone, whatsapp: normPhone(clean(fd.get("whatsapp"), 20)) || null, veg_only: fd.get("veg_only") === "on",
     cuisines: clean(fd.get("cuisines"), 120).split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6) };
   const logo = await uploadImage(fd.get("logo"), "logos"), cover = await uploadImage(fd.get("cover"), "covers"); if (logo) patch.logo_url = logo; if (cover) patch.cover_url = cover;
-  await db().from("restaurants").update(patch).eq("id", r.id); revalidatePath("/partner/dashboard"); redirect("/partner/dashboard?saved=1");
+  await db().from("restaurants").update(patch).eq("id", r.id);
+  await db().from("restaurants").update({ pickup_enabled: fd.get("pickup_enabled") === "on" }).eq("id", r.id); // separate so a missing column can never block the other settings
+  revalidatePath("/partner/dashboard"); redirect("/partner/dashboard?saved=1");
 }
 export async function toggleOpen() {
   const { r } = await requireRestaurant(); if (r.status !== "approved") return;
@@ -86,6 +88,7 @@ export async function orderAction(fd: FormData) {
   if (act === "reject" && o.status === "placed") await setOrderStatus(o.id, "rejected", clean(fd.get("reason"), 120) || "Restaurant could not accept this order");
   else if (act === "next" && NEXT_STATUS[o.status]) await setOrderStatus(o.id, NEXT_STATUS[o.status]);
   else if (act === "pickup" && o.status === "ready") await setOrderStatus(o.id, "picked_up");
+  else if (act === "handover" && o.status === "ready") { const { data: po } = await db().from("orders").select("address").eq("id", o.id).maybeSingle(); if ((po?.address as any)?.pickup) await setOrderStatus(o.id, "delivered", undefined, true); } // self pickup: customer collected it
   else if (act === "delivered" && o.status === "picked_up") await setOrderStatus(o.id, "delivered");
   revalidatePath("/partner/dashboard");
 }

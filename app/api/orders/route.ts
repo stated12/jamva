@@ -24,24 +24,31 @@ export async function POST(req: Request) {
   if (want.some((w) => !byId.has(w.id))) return NextResponse.json({ ok: false, error: "unavailable" }, { status: 409 });
   const subtotal = want.reduce((s, w) => s + byId.get(w.id).price_paise * w.qty, 0);
   if (subtotal < (r.min_order_paise || 0)) return NextResponse.json({ ok: false, error: "min", min: r.min_order_paise }, { status: 409 });
+  const pickup = b.fulfillment === "pickup"; if (pickup && r.pickup_enabled === false) return NextResponse.json({ ok: false, error: "pickup_off" }, { status: 409 });
   const a = b.address || {}; const phone = normPhone(clean(b.phone, 20)); if (!isPhone(phone)) return NextResponse.json({ ok: false, error: "phone" }, { status: 400 });
-  const line1 = clean(a.line1, 200); if (line1.length < 5) return NextResponse.json({ ok: false, error: "address" }, { status: 400 });
-  const area = await findArea(String(a.areaSlug || ""));
-  let lat = Number(a.lat), lng = Number(a.lng);
-  if (!(lat > AMD.minLat && lat < AMD.maxLat && lng > AMD.minLng && lng < AMD.maxLng)) { if (!area) return NextResponse.json({ ok: false, error: "area" }, { status: 400 }); lat = area.lat; lng = area.lng; }
-  const from = r.lat && r.lng ? { lat: r.lat, lng: r.lng } : r.areas ? { lat: r.areas.lat, lng: r.areas.lng } : null;
-  if (!from) return NextResponse.json({ ok: false, error: "restaurant_location" }, { status: 409 });
-  const fees = await getFees(); const q = quote(fees, from, { lat, lng }, subtotal);
-  if (!q.ok) return NextResponse.json({ ok: false, error: "far", distance: q.distance, max: fees.max_km }, { status: 409 });
+  const fees = await getFees(); let q: any, address: any;
+  if (pickup) { // self pickup: no delivery, no delivery fee, no GST on a fee that does not exist
+    q = { ok: true, deliveryPaise: 0, gstPaise: 0, totalPaise: subtotal, distance: null, eta: 20 };
+    address = { line1: `Self pickup at ${r.name}`, landmark: "", area: "", areaSlug: "", pincode: "", pickup: true, lat: r.lat || null, lng: r.lng || null };
+  } else {
+    const line1 = clean(a.line1, 200); if (line1.length < 5) return NextResponse.json({ ok: false, error: "address" }, { status: 400 });
+    const area = await findArea(String(a.areaSlug || ""));
+    let lat = Number(a.lat), lng = Number(a.lng);
+    if (!(lat > AMD.minLat && lat < AMD.maxLat && lng > AMD.minLng && lng < AMD.maxLng)) { if (!area) return NextResponse.json({ ok: false, error: "area" }, { status: 400 }); lat = area.lat; lng = area.lng; }
+    const from = r.lat && r.lng ? { lat: r.lat, lng: r.lng } : r.areas ? { lat: r.areas.lat, lng: r.areas.lng } : null;
+    if (!from) return NextResponse.json({ ok: false, error: "restaurant_location" }, { status: 409 });
+    q = quote(fees, from, { lat, lng }, subtotal);
+    if (!q.ok) return NextResponse.json({ ok: false, error: "far", distance: q.distance, max: fees.max_km }, { status: 409 });
+    address = { line1, landmark: clean(a.landmark, 120), area: area?.name || "", areaSlug: area?.slug || "", pincode: clean(a.pincode, 8), lat, lng };
+  }
   const method = b.method === "cod" ? "cod" : "online";
   if (method === "cod" && !fees.cod_enabled) return NextResponse.json({ ok: false, error: "cod_off" }, { status: 409 });
   if (method === "online" && !fees.online_enabled) return NextResponse.json({ ok: false, error: "online_off" }, { status: 409 });
-  const address = { line1, landmark: clean(a.landmark, 120), area: area?.name || "", areaSlug: area?.slug || "", pincode: clean(a.pincode, 8), lat, lng };
   // One database transaction: order, items, first event and profile update succeed or fail together. The order code is allocated collision-free inside it.
   const { data: o, error } = await db().rpc("place_order", {
     p_order: { customer_id: u.id, restaurant_id: r.id, status: method === "cod" ? "placed" : "pending_payment", payment_method: method, payment_status: method === "cod" ? "cod_due" : "pending",
       subtotal_paise: subtotal, delivery_fee_paise: q.deliveryPaise, delivery_gst_paise: q.gstPaise, total_paise: q.totalPaise, distance_km: q.distance, eta_minutes: (r.prep_minutes || 25) + q.eta - 20,
-      address, customer_name: clean(b.name, 80), customer_phone: phone, notes: clean(b.notes, 300) || null, placed_at: method === "cod" ? new Date().toISOString() : null },
+      address, customer_name: clean(b.name, 80), customer_phone: phone, notes: clean(b.notes, 300) || null, placed_at: method === "cod" ? new Date().toISOString() : null, ...(pickup ? { fulfillment: "pickup" } : {}) },
     p_items: want.map((w) => { const i = byId.get(w.id); return { item_id: i.id, name: i.name, price_paise: i.price_paise, qty: w.qty, is_veg: i.is_veg }; }),
   });
   let order = o;
@@ -49,7 +56,7 @@ export async function POST(req: Request) {
     // 05_hardening.sql not applied yet: use the previous (non-transactional) path so ordering keeps working. Run 05_hardening.sql to switch to the safe path.
     const ins = await db().from("orders").insert({ customer_id: u.id, restaurant_id: r.id, status: method === "cod" ? "placed" : "pending_payment", payment_method: method, payment_status: method === "cod" ? "cod_due" : "pending",
       subtotal_paise: subtotal, delivery_fee_paise: q.deliveryPaise, delivery_gst_paise: q.gstPaise, total_paise: q.totalPaise, distance_km: q.distance, eta_minutes: (r.prep_minutes || 25) + q.eta - 20,
-      address, customer_name: clean(b.name, 80), customer_phone: phone, notes: clean(b.notes, 300) || null, placed_at: method === "cod" ? new Date().toISOString() : null }).select("*").single();
+      address, customer_name: clean(b.name, 80), customer_phone: phone, notes: clean(b.notes, 300) || null, placed_at: method === "cod" ? new Date().toISOString() : null, ...(pickup ? { fulfillment: "pickup" } : {}) }).select("*").single();
     order = ins.data;
     if (order) {
       const it = await db().from("order_items").insert(want.map((w) => { const i = byId.get(w.id); return { order_id: order.id, item_id: i.id, name: i.name, price_paise: i.price_paise, qty: w.qty, is_veg: i.is_veg }; }));

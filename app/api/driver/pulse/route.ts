@@ -7,6 +7,6 @@ export async function GET() {
   const d = await myDriver(); if (!d || d.status !== "active") return NextResponse.json({ open: 0 });
   await db().from("drivers").update({ last_seen_at: new Date().toISOString() }).eq("id", d.id);
   if (!d.is_online) return NextResponse.json({ open: 0 });
-  const { count } = await db().from("orders").select("id", { count: "exact", head: true }).is("driver_id", null).in("status", ["accepted", "preparing", "ready"]);
+  const { count } = await db().from("orders").select("id", { count: "exact", head: true }).is("driver_id", null).eq("fulfillment", "delivery").in("status", ["accepted", "preparing", "ready"]);
   return NextResponse.json({ open: count || 0 });
 }

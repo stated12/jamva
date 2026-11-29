@@ -17,9 +17,9 @@ export async function markOrderPaid(orderId: string, paymentId: string) {
 }
 export async function announceNewOrder(o: any) {
   const r = o.restaurants;
-  await notify(r?.owner_id, { title: `New order ${o.code}`, body: `${rupees(o.total_paise)} · ${o.payment_method === "cod" ? "Cash on delivery" : "Paid online"}. Please accept it.`, href: "/partner/dashboard" });
+  await notify(r?.owner_id, { title: [`New order ${o.code}`, `नया ऑर्डर ${o.code}`, `નવો ઓર્ડર ${o.code}`], body: o.payment_method === "cod" ? [`${rupees(o.total_paise)} · Cash on delivery. Please accept it.`, `${rupees(o.total_paise)} · कैश ऑन डिलीवरी। कृपया स्वीकार करें।`, `${rupees(o.total_paise)} · કેશ ઓન ડિલિવરી. કૃપા કરીને સ્વીકારો.`] : [`${rupees(o.total_paise)} · Paid online. Please accept it.`, `${rupees(o.total_paise)} · ऑनलाइन भुगतान हो चुका। कृपया स्वीकार करें।`, `${rupees(o.total_paise)} · ઑનલાઇન ચુકવણી થઈ ગઈ. કૃપા કરીને સ્વીકારો.`], href: "/partner/dashboard" });
   await whatsappOrder(r?.whatsapp || r?.phone, o.code, o.total_paise);
-  await notify(o.customer_id, { title: `Order ${o.code} placed`, body: `${r?.name || "The restaurant"} will confirm shortly.`, href: `/order/${o.code}` });
+  await notify(o.customer_id, { title: [`Order ${o.code} placed`, `ऑर्डर ${o.code} दे दिया गया`, `ઓર્ડર ${o.code} આપ્યો`], body: [`${r?.name || "The restaurant"} will confirm shortly.`, `${r?.name || "रेस्टोरेंट"} जल्द ही पुष्टि करेगा।`, `${r?.name || "રેસ્ટોરન્ટ"} જલદી પુષ્ટિ કરશે.`], href: `/order/${o.code}` });
 }
 export const NEXT_STATUS: Record<string, string> = { placed: "accepted", accepted: "preparing", preparing: "ready" };
 import { refundRzpPayment } from "./razorpay";
@@ -53,15 +53,17 @@ export async function setOrderStatus(orderId: string, status: string, note?: str
   if (status === "delivered" && o.payment_method === "cod") await db().from("orders").update({ payment_status: "cod_collected" }).eq("id", orderId);
   if (status === "delivered" && o.driver_id) await db().from("orders").update({ driver_pay_paise: riderPay(o.delivery_fee_paise, await getDriverCfg()) }).eq("id", orderId);
   await db().from("order_events").insert({ order_id: orderId, status, note: note || null });
-  const msg: Record<string, string> = { accepted: "accepted your order", preparing: "is preparing your food", ready: "has your order ready for pickup", picked_up: "Your order is on its way", delivered: "Your order was delivered. Enjoy your meal!", rejected: "could not accept your order", cancelled: "Order cancelled" };
-  if (msg[status]) await notify(o.customer_id, { title: `Order ${o.code}: ${status === "picked_up" || status === "delivered" || status === "cancelled" ? msg[status] : `${(o as any).restaurants?.name || "Restaurant"} ${msg[status]}`}`, body: note || undefined, href: `/order/${o.code}` });
+  const rn = (o as any).restaurants?.name; const R: [string, string, string] = [rn || "Restaurant", rn || "रेस्टोरेंट", rn || "રેસ્ટોરન્ટ"];
+  const msg: Record<string, [string, string, string]> = { accepted: [`${R[0]} accepted your order`, `${R[1]} ने आपका ऑर्डर स्वीकार किया`, `${R[2]} એ તમારો ઓર્ડર સ્વીકાર્યો`], preparing: [`${R[0]} is preparing your food`, `${R[1]} आपका खाना तैयार कर रहा है`, `${R[2]} તમારું ખાવાનું તૈયાર કરી રહ્યું છે`], ready: [`${R[0]} has your order ready for pickup`, `${R[1]} में आपका ऑर्डर पिकअप के लिए तैयार है`, `${R[2]} માં તમારો ઓર્ડર પિકઅપ માટે તૈયાર છે`], picked_up: ["Your order is on its way", "आपका ऑर्डर रास्ते में है", "તમારો ઓર્ડર રસ્તામાં છે"], delivered: ["Your order was delivered. Enjoy your meal!", "आपका ऑर्डर पहुँच गया। भोजन का आनंद लें!", "તમારો ઓર્ડર પહોંચી ગયો. ભોજનનો આનંદ માણો!"], rejected: [`${R[0]} could not accept your order`, `${R[1]} आपका ऑर्डर स्वीकार नहीं कर सका`, `${R[2]} તમારો ઓર્ડર સ્વીકારી શક્યું નહીં`], cancelled: ["Order cancelled", "ऑर्डर रद्द हुआ", "ઓર્ડર રદ થયો"] };
+  if (msg[status]) await notify(o.customer_id, { title: [`Order ${o.code}: ${msg[status][0]}`, `ऑर्डर ${o.code}: ${msg[status][1]}`, `ઓર્ડર ${o.code}: ${msg[status][2]}`], body: note || undefined, href: `/order/${o.code}` });
   // Rider side: offer new orders to riders, tell the assigned rider when food is ready, release them if the order dies.
   const riderUser = o.driver_id ? (await db().from("drivers").select("user_id").eq("id", o.driver_id).maybeSingle()).data?.user_id : null;
-  if (status === "accepted" && !o.driver_id) await announceToDrivers(o);
+  const isPickup = !!(o.address as any)?.pickup;
+  if (status === "accepted" && !o.driver_id && !isPickup) await announceToDrivers(o);
   if (status === "ready") {
-    if (riderUser) await notify(riderUser, { title: `Order ${o.code} is ready`, body: `Pick it up from ${o.restaurants?.name || "the restaurant"}.`, href: "/driver" });
-    else await announceToDrivers(o);
+    if (riderUser) await notify(riderUser, { title: [`Order ${o.code} is ready`, `ऑर्डर ${o.code} तैयार है`, `ઓર્ડર ${o.code} તૈયાર છે`], body: [`Pick it up from ${o.restaurants?.name || "the restaurant"}.`, `${o.restaurants?.name || "रेस्टोरेंट"} से उठाएँ।`, `${o.restaurants?.name || "રેસ્ટોરન્ટ"} પરથી લો.`], href: "/driver" });
+    else if (!isPickup) await announceToDrivers(o);
   }
-  if ((status === "rejected" || status === "cancelled") && riderUser) await notify(riderUser, { title: `Order ${o.code} was cancelled`, body: "No pickup needed. Nothing is owed by you.", href: "/driver" });
+  if ((status === "rejected" || status === "cancelled") && riderUser) await notify(riderUser, { title: [`Order ${o.code} was cancelled`, `ऑर्डर ${o.code} रद्द हो गया`, `ઓર્ડર ${o.code} રદ થયો`], body: ["No pickup needed. Nothing is owed by you.", "पिकअप की ज़रूरत नहीं। आप पर कुछ बकाया नहीं।", "પિકઅપની જરૂર નથી. તમારા પર કંઈ બાકી નથી."], href: "/driver" });
   if ((status === "rejected" || status === "cancelled") && o.payment_status === "paid") await refundOrder(orderId);
 }
