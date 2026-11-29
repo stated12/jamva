@@ -11,7 +11,7 @@ import { requireRestaurant } from "@/lib/session";
 import { setOrderStatus, NEXT_STATUS } from "@/lib/orders";
 import { createAccount } from "../actions";
 import { resolveCity, findArea } from "@/lib/data";
-const KINDS: Record<string, string> = { "Restaurant": "restaurant", "Cloud Kitchen": "cloud_kitchen", "Cafe / Bakery": "cafe_bakery" };
+const KINDS: Record<string, string> = { "Restaurant": "restaurant", "Cloud Kitchen": "cloud_kitchen", "Cafe / Bakery": "cafe_bakery", "Grocery / Kirana": "kirana" };
 const AMD = { minLat: 22.85, maxLat: 23.25, minLng: 72.35, maxLng: 72.75 };
 const inAmd = (lat: number, lng: number) => lat > AMD.minLat && lat < AMD.maxLat && lng > AMD.minLng && lng < AMD.maxLng;
 
@@ -70,7 +70,13 @@ export async function saveItem(fd: FormData) {
   if (catId) { const { data: c } = await db().from("menu_categories").select("id").eq("id", catId).eq("restaurant_id", r.id).maybeSingle(); if (!c) redirect("/partner/menu?e=invalid"); }
   const row: Record<string, any> = { restaurant_id: r.id, name, description: clean(fd.get("description"), 240) || null, price_paise: price, is_veg: fd.get("is_veg") !== "no", category_id: catId, is_available: fd.get("is_available") === "on" };
   const img = await uploadImage(fd.get("image"), "dishes"); if (img) row.image_url = img;
-  if (id) await db().from("menu_items").update(row).eq("id", id).eq("restaurant_id", r.id); else await db().from("menu_items").insert(row);
+  let itemId = id;
+  if (id) await db().from("menu_items").update(row).eq("id", id).eq("restaurant_id", r.id); else { const ins = await db().from("menu_items").insert(row).select("id").maybeSingle(); itemId = ins.data?.id || ""; }
+  if (r.kind === "kirana" && itemId) { // store details are saved separately so a missing column can never block the basic save
+    const mrp = Math.round(Number(fd.get("mrp")) * 100), stockRaw = clean(fd.get("stock"), 7), stock = stockRaw === "" ? null : Math.max(0, Math.floor(Number(stockRaw)));
+    const ex = await db().from("menu_items").update({ brand: clean(fd.get("brand"), 60) || null, pack_size: clean(fd.get("pack_size"), 30) || null, sku: clean(fd.get("sku"), 40) || null, mrp_paise: mrp > 0 && mrp < 5000000 ? mrp : null, stock_qty: stock, ...(stock === 0 ? { is_available: false } : {}) }).eq("id", itemId).eq("restaurant_id", r.id);
+    if (ex.error) console.error("[kirana] item details not saved (run 14_kirana.sql):", ex.error.message);
+  }
   revalidatePath("/partner/menu"); redirect("/partner/menu?saved=1");
 }
 export async function toggleItem(fd: FormData) {
@@ -137,4 +143,43 @@ export async function updateLocation(lat: number, lng: number, landmark: string)
   const lm = String(landmark || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 120);
   await db().from("restaurants").update({ lat, lng, landmark: lm || r.landmark || null, location_updated_at: new Date().toISOString() }).eq("id", r.id);
   revalidatePath("/partner/dashboard"); return true;
+}
+
+/** Bulk catalogue upload for grocery stores. CSV columns: name, brand, pack_size, mrp, price, stock, sku, category, description (header row required). */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = []; let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); cell = ""; if (row.some((x) => x.trim())) rows.push(row); row = []; }
+    else cell += c;
+  }
+  row.push(cell); if (row.some((x) => x.trim())) rows.push(row); return rows;
+}
+export async function importCatalogue(fd: FormData) {
+  const { r } = await requireRestaurant(); if (r.kind !== "kirana") redirect("/partner/menu?e=invalid");
+  const f = fd.get("file"); if (!(f instanceof File) || f.size === 0 || f.size > 1_000_000) redirect("/partner/menu?e=csv");
+  const rows = parseCsv((await f.text()).replace(/^\uFEFF/, "")); if (rows.length < 2) redirect("/partner/menu?e=csv");
+  const head = rows[0].map((h) => h.trim().toLowerCase().replace(/[^a-z]/g, "")); const col = (n: string) => head.indexOf(n);
+  const ix = { name: col("name"), brand: col("brand"), pack: col("packsize"), mrp: col("mrp"), price: col("price"), stock: col("stock"), sku: col("sku"), cat: col("category"), desc: col("description") };
+  if (ix.name < 0 || ix.price < 0) redirect("/partner/menu?e=csv");
+  const { data: cats0 } = await db().from("menu_categories").select("id,name").eq("restaurant_id", r.id); const cats = new Map<string, string>((cats0 || []).map((c: any) => [c.name.toLowerCase(), c.id]));
+  const { data: ex0 } = await db().from("menu_items").select("id,sku").eq("restaurant_id", r.id).not("sku", "is", null); const bySku = new Map<string, string>((ex0 || []).map((i: any) => [i.sku, i.id]));
+  let ok = 0, bad = 0;
+  for (const c of rows.slice(1, 501)) {
+    const g = (i: number) => (i >= 0 ? (c[i] || "").trim() : "");
+    const name = clean(g(ix.name), 80), price = Math.round(Number(g(ix.price)) * 100), mrp = Math.round(Number(g(ix.mrp)) * 100);
+    if (!name || !(price >= 0) || price > 5000000) { bad++; continue; }
+    let catId: string | null = null; const cn = clean(g(ix.cat), 60);
+    if (cn) { catId = cats.get(cn.toLowerCase()) || null; if (!catId) { const ins = await db().from("menu_categories").insert({ restaurant_id: r.id, name: cn, sort_order: cats.size + 1 }).select("id").maybeSingle(); catId = ins.data?.id || null; if (catId) cats.set(cn.toLowerCase(), catId); } }
+    const stockRaw = g(ix.stock), stock = stockRaw === "" ? null : Math.max(0, Math.floor(Number(stockRaw)) || 0), sku = clean(g(ix.sku), 40) || null;
+    const base = { restaurant_id: r.id, name, description: clean(g(ix.desc), 240) || null, price_paise: price, is_veg: true, category_id: catId, is_available: stock !== 0 };
+    const exId = sku ? bySku.get(sku) : undefined;
+    const res = exId ? await db().from("menu_items").update(base).eq("id", exId).eq("restaurant_id", r.id).select("id").maybeSingle() : await db().from("menu_items").insert(base).select("id").maybeSingle();
+    if (res.error || !res.data?.id) { bad++; continue; }
+    await db().from("menu_items").update({ brand: clean(g(ix.brand), 60) || null, pack_size: clean(g(ix.pack), 30) || null, sku, mrp_paise: mrp > 0 && mrp < 5000000 ? mrp : null, stock_qty: stock }).eq("id", res.data.id).eq("restaurant_id", r.id);
+    ok++;
+  }
+  revalidatePath("/partner/menu"); redirect(`/partner/menu?imported=${ok}&skipped=${bad}`);
 }

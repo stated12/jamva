@@ -7,7 +7,7 @@ import ActBtn from "@/components/ActBtn";
 import AdminFlash from "@/components/AdminFlash";
 export const dynamic = "force-dynamic";
 type SP = { err?: string; ok?: string; role?: string; city?: string; status?: string; fssai?: string; q?: string };
-const ROLES: [string, string][] = [["", "All roles"], ["restaurant", "Restaurants"], ["vendor", "Street vendors"], ["driver", "Delivery partners"]];
+const ROLES: [string, string][] = [["", "All roles"], ["restaurant", "Restaurants"], ["vendor", "Street vendors"], ["kirana", "Grocery / kirana"], ["driver", "Delivery partners"]];
 const STATUSES = ["Pending", "Approved", "Live", "Waitlisted", "Rejected"];
 export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams; const [all, rows, cities] = await Promise.all([loadLeads(), loadLeads(sp), listCities()]);

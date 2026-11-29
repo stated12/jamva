@@ -44,6 +44,8 @@ export async function POST(req: Request) {
   const method = b.method === "cod" ? "cod" : "online";
   if (method === "cod" && !fees.cod_enabled) return NextResponse.json({ ok: false, error: "cod_off" }, { status: 409 });
   if (method === "online" && !fees.online_enabled) return NextResponse.json({ ok: false, error: "online_off" }, { status: 409 });
+  const reserved: { id: string; qty: number }[] = []; const giveBack = async () => { for (const x of reserved) await db().rpc("return_stock", { p_item: x.id, p_qty: x.qty }); };
+  for (const w of want) { const i = byId.get(w.id); if (i.stock_qty == null) continue; const { data: got, error: se } = await db().rpc("take_stock", { p_item: i.id, p_qty: w.qty }); if (se || !got) { await giveBack(); return NextResponse.json({ ok: false, error: "stock", item: i.name }, { status: 409 }); } reserved.push(w); }
   // One database transaction: order, items, first event and profile update succeed or fail together. The order code is allocated collision-free inside it.
   const { data: o, error } = await db().rpc("place_order", {
     p_order: { customer_id: u.id, restaurant_id: r.id, status: method === "cod" ? "placed" : "pending_payment", payment_method: method, payment_status: method === "cod" ? "cod_due" : "pending",
@@ -64,9 +66,9 @@ export async function POST(req: Request) {
       else { await db().from("order_events").insert({ order_id: order.id, status: order.status, note: method === "cod" ? "Cash on delivery" : "Waiting for payment" }); await db().from("profiles").update({ phone, full_name: clean(b.name, 80) || undefined }).eq("id", u.id); }
     }
   } else if (error) console.error("[order] place_order failed:", error.message);
-  if (!order) return NextResponse.json({ ok: false, error: "save" }, { status: 500 });
+  if (!order) { await giveBack(); return NextResponse.json({ ok: false, error: "save" }, { status: 500 }); }
   if (method === "cod") { await announceNewOrder({ ...order, restaurants: r }); return NextResponse.json({ ok: true, code: order.code }); }
   const pay = await createOrderPayment(order, u.id);
-  if (!pay.ok) { await db().from("orders").update({ status: "cancelled", cancel_reason: "Payment unavailable" }).eq("id", order.id); return NextResponse.json({ ok: false, error: "unavailable" }, { status: 503 }); }
+  if (!pay.ok) { await giveBack(); await db().from("orders").update({ status: "cancelled", cancel_reason: "Payment unavailable" }).eq("id", order.id); return NextResponse.json({ ok: false, error: "unavailable" }, { status: 503 }); }
   return NextResponse.json({ ...pay, code: order.code, name: clean(b.name, 80), phone });
 }

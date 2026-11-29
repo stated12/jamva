@@ -69,6 +69,7 @@ export async function setOrderStatus(orderId: string, status: string, note?: str
     else if (!isPickup) await announceToDrivers(o);
   }
   if ((status === "rejected" || status === "cancelled") && riderUser) await notify(riderUser, { title: [`Order ${o.code} was cancelled`, `ऑर्डर ${o.code} रद्द हो गया`, `ઓર્ડર ${o.code} રદ થયો`], body: ["No pickup needed. Nothing is owed by you.", "पिकअप की ज़रूरत नहीं। आप पर कुछ बकाया नहीं।", "પિકઅપની જરૂર નથી. તમારા પર કંઈ બાકી નથી."], href: "/driver" });
+  if (status === "rejected" || status === "cancelled") { try { const { data: its } = await db().from("order_items").select("item_id,qty").eq("order_id", orderId); for (const x of its || []) if (x.item_id) await db().rpc("return_stock", { p_item: x.item_id, p_qty: x.qty }); } catch { /* stock tracking is optional */ } }
   if ((status === "rejected" || status === "cancelled") && o.payment_status === "paid") {
     await refundOrder(orderId);
     const { data: ro } = await db().from("orders").select("total_paise,payment_status,payment_method").eq("id", orderId).maybeSingle();
