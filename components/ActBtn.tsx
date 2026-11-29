@@ -1,10 +1,10 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type MouseEvent as RMouseEvent } from "react";
 import { useRouter } from "next/navigation";
 /** A button that runs an order or approval action through the server and shows the result right under it (no silent failures). */
 export default function ActBtn({ fn, id, act, label, className }: { fn: "order" | "restaurant" | "driver"; id: string; act: string; label: ReactNode; className?: string }) {
   const router = useRouter(); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  async function go(e: React.MouseEvent<HTMLButtonElement>) {
+  async function go(e: RMouseEvent<HTMLButtonElement>) {
     const note = (e.currentTarget.closest("form")?.querySelector('input[name="note"]') as HTMLInputElement | null)?.value || "";
     setBusy(true); setMsg({ ok: true, t: "Sending…" });
     try {
