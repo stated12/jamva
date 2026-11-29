@@ -11,7 +11,7 @@ import { refundOrder, setOrderStatus } from "@/lib/orders";
 import { announceToDrivers } from "@/lib/drivers";
 import { reconcilePayments } from "@/lib/payments";
 /** Sends the admin back to the page they clicked from, with the database error (if any) shown in a banner. */
-async function bounce(msg?: string): Promise<never> {
+async function bounce(msg?: string): Promise<void> {
   let path = "/admin"; try { const ref = (await headers()).get("referer"); if (ref) { const u = new URL(ref); if (u.pathname.startsWith("/admin")) path = u.pathname; } } catch { /* ignore */ }
   redirect(msg ? `${path}?err=${encodeURIComponent(msg.slice(0, 300))}` : `${path}?ok=1`);
 }

@@ -65,6 +65,7 @@ export async function saveLead(fd: FormData) {
 export async function setLang(fd: FormData) {
   const v = String(fd.get("lang") || "en"), lang = v === "hi" || v === "gu" ? v : "en";
   (await cookies()).set("jv_lang", lang, { path: "/", maxAge: 31536000, sameSite: "lax" });
+  try { const { data } = await (await authClient()).auth.getUser(); if (data.user) await db().from("profiles").update({ lang }).eq("id", data.user.id); } catch { /* not signed in, or column not added yet */ }
   redirect(safeNext(clean(fd.get("next"), 200) || "/"));
 }
 

@@ -31,7 +31,7 @@ export async function announceToDrivers(o: { id: string; code: string; delivery_
     const cfg = await getDriverCfg();
     const { data: ds } = await db().from("drivers").select("user_id").eq("status", "active").eq("is_online", true).limit(60);
     const pay = rupees(riderPay(o.delivery_fee_paise, cfg));
-    await Promise.allSettled((ds || []).filter((d: any) => d.user_id).map((d: any) => notify(d.user_id, { title: `New delivery ${o.code}: earn ${pay}`, body: `${o.restaurants?.name || "Restaurant"} to ${o.address?.area || "customer"}. Tap to take it.`, href: "/driver" })));
+    await Promise.allSettled((ds || []).filter((d: any) => d.user_id).map((d: any) => notify(d.user_id, { title: [`New delivery ${o.code}: earn ${pay}`, `नई डिलीवरी ${o.code}: कमाई ${pay}`, `નવી ડિલિવરી ${o.code}: કમાણી ${pay}`], body: [`${o.restaurants?.name || "Restaurant"} to ${o.address?.area || "customer"}. Tap to take it.`, `${o.restaurants?.name || "रेस्टोरेंट"} से ${o.address?.area || "ग्राहक"} तक। लेने के लिए टैप करें।`, `${o.restaurants?.name || "રેસ્ટોરન્ટ"} થી ${o.address?.area || "ગ્રાહક"} સુધી. લેવા માટે ટૅપ કરો.`], href: "/driver" })));
   } catch { /* never block an order */ }
 }
 /** Earnings and cash position for one rider (all amounts in paise). */

@@ -48,8 +48,8 @@ export async function claimOrder(fd: FormData) {
     const { data: o } = await db().from("orders").select("id,code,customer_id,status,restaurants:jm_restaurants(owner_id,name)").eq("id", id).maybeSingle();
     if (o) {
       await db().from("order_events").insert({ order_id: o.id, status: o.status, note: `Rider assigned: ${d.name}` });
-      await notify(o.customer_id, { title: `Order ${o.code}: ${d.name} will deliver it`, body: "You can call your rider from the order page.", href: `/order/${o.code}` });
-      await notify(o.restaurants?.owner_id, { title: `Rider assigned to ${o.code}`, body: `${d.name} will pick it up.`, href: "/partner/dashboard" });
+      await notify(o.customer_id, { title: [`Order ${o.code}: ${d.name} will deliver it`, `ऑर्डर ${o.code}: ${d.name} डिलीवर करेंगे`, `ઓર્ડર ${o.code}: ${d.name} ડિલિવર કરશે`], body: ["You can call your rider from the order page.", "आप ऑर्डर पेज से अपने राइडर को कॉल कर सकते हैं।", "તમે ઓર્ડર પેજ પરથી તમારા રાઇડરને કૉલ કરી શકો છો."], href: `/order/${o.code}` });
+      await notify(o.restaurants?.owner_id, { title: [`Rider assigned to ${o.code}`, `${o.code} के लिए राइडर तय हुआ`, `${o.code} માટે રાઇડર નક્કી થયો`], body: [`${d.name} will pick it up.`, `${d.name} इसे उठाएँगे।`, `${d.name} તે લેશે.`], href: "/partner/dashboard" });
     }
     revalidatePath("/driver"); redirect("/driver?taken=1");
   }
@@ -64,7 +64,7 @@ export async function driverAction(fd: FormData) {
   else if (act === "release" && ["accepted", "preparing", "ready"].includes(o.status)) {
     await db().from("orders").update({ driver_id: null, driver_assigned_at: null }).eq("id", o.id).eq("driver_id", d.id);
     await db().from("order_events").insert({ order_id: o.id, status: o.status, note: `${d.name} released the delivery` });
-    await notify(o.restaurants?.owner_id, { title: `Rider left ${o.code}`, body: "Another rider will be offered the delivery.", href: "/partner/dashboard" });
+    await notify(o.restaurants?.owner_id, { title: [`Rider left ${o.code}`, `राइडर ने ${o.code} छोड़ दिया`, `રાઇડરે ${o.code} છોડી દીધો`], body: ["Another rider will be offered the delivery.", "डिलीवरी दूसरे राइडर को दी जाएगी।", "ડિલિવરી બીજા રાઇડરને આપવામાં આવશે."], href: "/partner/dashboard" });
     const { data: full } = await db().from("orders").select("id,code,delivery_fee_paise,address,restaurants:jm_restaurants(name)").eq("id", o.id).maybeSingle();
     if (full) { await announceToDrivers(full); }
   }

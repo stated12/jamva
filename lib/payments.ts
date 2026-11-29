@@ -52,7 +52,7 @@ export async function settlePayment(razorpayOrderId: string, paymentId: string, 
     const t = todayIST(); const from = [r?.listing_paid_until, r?.trial_until, t].filter(Boolean).sort().pop() as string;
     const d = new Date(from + "T00:00:00Z"); if (p.plan === "monthly") d.setUTCMonth(d.getUTCMonth() + 1); else d.setUTCFullYear(d.getUTCFullYear() + 1);
     await db().from("restaurants").update({ listing_paid_until: d.toISOString().slice(0, 10) }).eq("id", p.restaurant_id);
-    await notify(r?.owner_id, { title: p.plan === "monthly" ? "Monthly listing activated" : "Yearly listing activated", body: `Thank you. ${r?.name} is listed until ${d.toISOString().slice(0, 10)}.`, href: "/partner/dashboard" });
+    await notify(r?.owner_id, { title: p.plan === "monthly" ? ["Monthly listing activated", "मासिक लिस्टिंग चालू हुई", "માસિક લિસ્ટિંગ ચાલુ થયું"] : ["Yearly listing activated", "सालाना लिस्टिंग चालू हुई", "વાર્ષિક લિસ્ટિંગ ચાલુ થયું"], body: [`Thank you. ${r?.name} is listed until ${d.toISOString().slice(0, 10)}.`, `धन्यवाद। ${r?.name} ${d.toISOString().slice(0, 10)} तक लिस्टेड है।`, `આભાર. ${r?.name} ${d.toISOString().slice(0, 10)} સુધી લિસ્ટેડ છે.`], href: "/partner/dashboard" });
     await notifyAdmins({ title: "Listing fee received", body: `${r?.name} paid the listing fee (${p.plan || "yearly"}).`, href: "/admin/restaurants" });
   }
 }
