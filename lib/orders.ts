@@ -40,7 +40,7 @@ export async function refundOrder(orderId: string) {
 /** Which current statuses may move to each new status. The update below only matches those rows, so two taps or two devices can never apply the same step twice. */
 const FROM: Record<string, string[]> = { accepted: ["placed"], preparing: ["accepted"], ready: ["accepted", "preparing"], picked_up: ["ready"], delivered: ["picked_up"], rejected: ["placed"], cancelled: ["pending_payment", "placed", "accepted", "preparing", "ready", "picked_up"] };
 /** `admin` lets support skip steps (for example mark delivered from ready) but never reopen a finished order. */
-export async function setOrderStatus(orderId: string, status: string, note?: string, admin = false) {
+export async function setOrderStatus(orderId: string, status: string, note?: string, admin = false): Promise<string | undefined> {
   const from = admin ? ["pending_payment", "placed", "accepted", "preparing", "ready", "picked_up"] : FROM[status];
   if (!from) return;
   const patch: Record<string, any> = { status };
@@ -48,8 +48,11 @@ export async function setOrderStatus(orderId: string, status: string, note?: str
   if (status === "ready") patch.ready_at = new Date().toISOString();
   if (status === "picked_up") patch.picked_up_at = new Date().toISOString();
   if (status === "delivered") { patch.delivered_at = new Date().toISOString(); }
-  const { data: o } = await db().from("orders").update(patch).eq("id", orderId).in("status", from).select("id,code,customer_id,driver_id,delivery_fee_paise,address,payment_method,payment_status,restaurants:jm_restaurants(name)").maybeSingle();
-  if (!o) return; // already moved on (double tap, another device, or finished)
+  const { data: o0, error: upErr } = await db().from("orders").update(patch).eq("id", orderId).in("status", from).select("id,code,customer_id,driver_id,delivery_fee_paise,address,payment_method,payment_status,restaurant_id").maybeSingle();
+  if (upErr) { console.error("[order] status change failed", orderId, status, upErr.message); return upErr.message; }
+  if (!o0) return; // already moved on (double tap, another device, or finished)
+  let rname: string | null = null; try { rname = (await db().from("restaurants").select("name").eq("id", o0.restaurant_id).maybeSingle()).data?.name || null; } catch { /* name is only used in messages */ }
+  const o: any = { ...o0, restaurants: { name: rname } };
   if (status === "delivered" && o.payment_method === "cod") await db().from("orders").update({ payment_status: "cod_collected" }).eq("id", orderId);
   if (status === "delivered" && o.driver_id) await db().from("orders").update({ driver_pay_paise: riderPay(o.delivery_fee_paise, await getDriverCfg()) }).eq("id", orderId);
   await db().from("order_events").insert({ order_id: orderId, status, note: note || null });

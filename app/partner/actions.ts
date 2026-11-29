@@ -85,12 +85,14 @@ export async function deleteItem(fd: FormData) {
 export async function orderAction(fd: FormData) {
   const { r } = await requireRestaurant(); const id = clean(fd.get("id"), 40), act = clean(fd.get("act"), 20);
   const { data: o } = await db().from("orders").select("id,status").eq("id", id).eq("restaurant_id", r.id).maybeSingle(); if (!o) return;
-  if (act === "reject" && o.status === "placed") await setOrderStatus(o.id, "rejected", clean(fd.get("reason"), 120) || "Restaurant could not accept this order");
-  else if (act === "next" && NEXT_STATUS[o.status]) await setOrderStatus(o.id, NEXT_STATUS[o.status]);
-  else if (act === "pickup" && o.status === "ready") await setOrderStatus(o.id, "picked_up");
-  else if (act === "handover" && o.status === "ready") { const { data: po } = await db().from("orders").select("address").eq("id", o.id).maybeSingle(); if ((po?.address as any)?.pickup) await setOrderStatus(o.id, "delivered", undefined, true); } // self pickup: customer collected it
-  else if (act === "delivered" && o.status === "picked_up") await setOrderStatus(o.id, "delivered");
+  let bad: string | undefined;
+  if (act === "reject" && o.status === "placed") bad = await setOrderStatus(o.id, "rejected", clean(fd.get("reason"), 120) || "Restaurant could not accept this order");
+  else if (act === "next" && NEXT_STATUS[o.status]) bad = await setOrderStatus(o.id, NEXT_STATUS[o.status]);
+  else if (act === "pickup" && o.status === "ready") bad = await setOrderStatus(o.id, "picked_up");
+  else if (act === "handover" && o.status === "ready") { const { data: po } = await db().from("orders").select("address").eq("id", o.id).maybeSingle(); if ((po?.address as any)?.pickup) bad = await setOrderStatus(o.id, "delivered", undefined, true); } // self pickup: customer collected it
+  else if (act === "delivered" && o.status === "picked_up") bad = await setOrderStatus(o.id, "delivered");
   revalidatePath("/partner/dashboard");
+  if (bad) redirect("/partner/dashboard?err=" + encodeURIComponent(bad.slice(0, 200)));
 }
 
 /** Easy street-vendor sign-up: name, phone, stall, area, landmark and (optionally) a GPS pin. FSSAI can be added later with Jamva's help. */
