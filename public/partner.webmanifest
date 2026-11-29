@@ -58,5 +58,12 @@
         }
       ]
     }
-  ]
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://jamva.in/partner.webmanifest"
+    }
+  ],
+  "prefer_related_applications": false
 }

@@ -24,6 +24,8 @@ export async function restaurantDecision(fd: FormData) {
     const l = r.kind === "street_vendor" ? await getVendorListing() : await getListing(); const d = new Date(todayIST() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + (l.trial_days || 90));
     const up = await db().from("restaurants").update({ status: "approved", approved_at: new Date().toISOString(), trial_until: r.trial_until || d.toISOString().slice(0, 10), admin_note: note }).eq("id", id).select("id,status").maybeSingle();
     if (up.error || up.data?.status !== "approved") { console.error("[admin] approve failed", up.error?.message); return bounce(up.error?.message || "The restaurant could not be approved (no row updated)."); }
+    const chk = await db().from("restaurants").select("status").eq("id", id).maybeSingle();
+    if (chk.data?.status !== "approved") return bounce(`Approval did not stick. Database says status is "${chk.data?.status ?? "unknown"}".`);
     await notify(r.owner_id, { title: [`${r.name} is approved`, `${r.name} को मंज़ूरी मिल गई`, `${r.name} ને મંજૂરી મળી ગઈ`], body: [`You have ${l.trial_days} days of free listing. Add your menu and tap Open to start receiving orders.`, `आपके पास ${l.trial_days} दिन की मुफ़्त लिस्टिंग है। मेन्यू जोड़ें और ऑर्डर पाने के लिए Open दबाएँ।`, `તમારી પાસે ${l.trial_days} દિવસની મફત લિસ્ટિંગ છે. મેનુ ઉમેરો અને ઓર્ડર મેળવવા Open દબાવો.`], href: "/partner/menu" });
   } else if (act === "open" || act === "close") {
     const up = await db().from("restaurants").update({ is_open: act === "open" }).eq("id", id).eq("status", "approved"); if (up.error) return bounce(up.error.message);
