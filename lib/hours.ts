@@ -32,3 +32,15 @@ export function closedReason(r: any, now: Date = new Date()): string {
   if (r.auto_hours && r.hours) { const { date } = istParts(now); if ((r.closed_dates || []).includes(date)) return "holiday"; if (!isOpenNow(r, now)) return "hours"; }
   return "";
 }
+
+/** One rule for "why is this vendor (not) on the public page". Used by the admin list and the public pages. */
+export function publicStatus(r: any, today: string, now: Date = new Date()): { visible: boolean; open: boolean; reason: string; mapReady: boolean } {
+  const lat = Number(r?.lat), lng = Number(r?.lng);
+  const mapReady = Number.isFinite(lat) && Number.isFinite(lng) && !!r?.lat && !!r?.lng && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  if (r?.status !== "approved") return { visible: false, open: false, reason: "Not approved", mapReady };
+  const live = (r.trial_until && r.trial_until >= today) || (r.listing_paid_until && r.listing_paid_until >= today);
+  if (!live) return { visible: false, open: false, reason: "Free trial / listing period has ended (renew or extend trial)", mapReady };
+  const why = closedReason(r, now);
+  const reason = why === "off" ? "Switched to Closed" : why === "paused" ? "Temporarily paused" : why === "holiday" ? "Marked closed today (holiday)" : why === "hours" ? "Outside the opening hours it saved" : "";
+  return { visible: true, open: !why, reason, mapReady };
+}

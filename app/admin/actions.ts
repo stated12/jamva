@@ -172,3 +172,11 @@ export async function ticketUpdate(fd: FormData) {
   console.log("[audit] ticket", code, JSON.stringify({ status: patch.status, priority: patch.priority, internal, replied: body.length >= 2 }));
   revalidatePath("/admin/support"); redirect("/admin/support/" + code + "?ok=Updated.");
 }
+
+export async function releaseCod(fd: FormData) {
+  await requireAdmin(); const id = clean(fd.get("id"), 40);
+  const { data: os } = await db().from("orders").select("id,address").eq("restaurant_id", id).eq("status", "delivered").eq("payment_method", "cod").is("cod_released_at", null).limit(2000);
+  const ids = (os || []).filter((o: any) => !o.address?.pickup).map((o: any) => o.id); if (!ids.length) back("No cash orders waiting for this store.");
+  const { error } = await db().from("orders").update({ cod_released_at: new Date().toISOString() }).in("id", ids).is("cod_released_at", null); if (error) back(error.message);
+  console.log("[audit] cod released", id, ids.length, "orders"); revalidatePath("/admin/payouts"); back(`${ids.length} cash order(s) released. They are now payable to the store.`, true);
+}
