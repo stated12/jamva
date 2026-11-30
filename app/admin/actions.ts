@@ -180,3 +180,13 @@ export async function releaseCod(fd: FormData) {
   const { error } = await db().from("orders").update({ cod_released_at: new Date().toISOString() }).in("id", ids).is("cod_released_at", null); if (error) back(error.message);
   console.log("[audit] cod released", id, ids.length, "orders"); revalidatePath("/admin/payouts"); back(`${ids.length} cash order(s) released. They are now payable to the store.`, true);
 }
+
+/** Admin: set the same weekly opening hours for a store (all 7 days) and switch the schedule on. */
+export async function adminSetHours(fd: FormData) {
+  await requireAdmin(); const id = clean(fd.get("id"), 40), o = clean(fd.get("o"), 5), c = clean(fd.get("c"), 5);
+  if (!/^\d{2}:\d{2}$/.test(o) || !/^\d{2}:\d{2}$/.test(c)) return bounce("Enter opening and closing times.");
+  const hours: Record<string, any> = {}; for (const d of ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]) hours[d] = { o, c };
+  const { error } = await db().from("restaurants").update({ hours, auto_hours: true }).eq("id", id);
+  if (error) return bounce(error.message);
+  revalidatePath("/admin/restaurants"); revalidatePath("/street-vendors"); revalidatePath("/"); return bounce();
+}
