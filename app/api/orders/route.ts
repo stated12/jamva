@@ -6,6 +6,7 @@ import { currentUser } from "@/lib/supabase-server";
 import { allow } from "@/lib/ratelimit";
 import { getFees, quote } from "@/lib/pricing";
 import { clean, isPhone, normPhone, todayIST } from "@/lib/format";
+import { returnRedeemed, settleExpiry, rewardBalance, maxRedeem, getSettings } from "@/lib/rewards";
 import { announceNewOrder } from "@/lib/orders";
 import { createOrderPayment } from "@/lib/payments";
 export const dynamic = "force-dynamic";
@@ -48,10 +49,13 @@ export async function POST(req: Request) {
   if (want.some((w) => byId.get(w.id)?.rx_required)) return NextResponse.json({ ok: false, error: "rx" }, { status: 409 });
   const reserved: { id: string; qty: number }[] = []; const giveBack = async () => { for (const x of reserved) await db().rpc("return_stock", { p_item: x.id, p_qty: x.qty }); };
   for (const w of want) { const i = byId.get(w.id); if (i.stock_qty == null) continue; const { data: got, error: se } = await db().rpc("take_stock", { p_item: i.id, p_qty: w.qty }); if (se || !got) { await giveBack(); return NextResponse.json({ ok: false, error: "stock", item: i.name }, { status: 409 }); } reserved.push(w); }
+  let rwPts = 0, rwPaise = 0, rwKey = "";
+  if (b.redeem === true) { try { const rs = await getSettings(); if (rs.enabled) { await settleExpiry(u.id); const bal = await rewardBalance(u.id); const m = maxRedeem(subtotal, bal.available, rs); if (m.points > 0) { rwKey = "redeem:" + crypto.randomUUID(); const { data: okr } = await db().rpc("redeem_points", { p_user: u.id, p_points: m.points, p_key: rwKey }); if (okr) { rwPts = m.points; rwPaise = m.paise; } } } } catch (e: any) { console.error("[rewards] redeem failed", e?.message); } }
+  const giveBackPts = async () => { if (rwPts > 0) await db().from("reward_ledger").insert({ user_id: u.id, kind: "reverse_redeem", points: rwPts, note: "Points returned (order not placed)", idempotency_key: "revred:" + rwKey }); };
   // One database transaction: order, items, first event and profile update succeed or fail together. The order code is allocated collision-free inside it.
   const { data: o, error } = await db().rpc("place_order", {
     p_order: { customer_id: u.id, restaurant_id: r.id, status: method === "cod" ? "placed" : "pending_payment", payment_method: method, payment_status: method === "cod" ? "cod_due" : "pending",
-      subtotal_paise: subtotal, delivery_fee_paise: q.deliveryPaise, delivery_gst_paise: q.gstPaise, total_paise: q.totalPaise, distance_km: q.distance, eta_minutes: (r.prep_minutes || 25) + q.eta - 20,
+      subtotal_paise: subtotal, delivery_fee_paise: q.deliveryPaise, delivery_gst_paise: q.gstPaise, total_paise: q.totalPaise - rwPaise, distance_km: q.distance, eta_minutes: (r.prep_minutes || 25) + q.eta - 20,
       address, customer_name: clean(b.name, 80), customer_phone: phone, notes: clean(b.notes, 300) || null, placed_at: method === "cod" ? new Date().toISOString() : null, ...(pickup ? { fulfillment: "pickup" } : {}) },
     p_items: want.map((w) => { const i = byId.get(w.id); return { item_id: i.id, name: i.name, price_paise: i.price_paise, qty: w.qty, is_veg: i.is_veg }; }),
   });
@@ -59,7 +63,7 @@ export async function POST(req: Request) {
   if (error && /could not find the function|PGRST202|place_order/i.test(`${error.code} ${error.message}`)) {
     // 05_hardening.sql not applied yet: use the previous (non-transactional) path so ordering keeps working. Run 05_hardening.sql to switch to the safe path.
     const ins = await db().from("orders").insert({ customer_id: u.id, restaurant_id: r.id, status: method === "cod" ? "placed" : "pending_payment", payment_method: method, payment_status: method === "cod" ? "cod_due" : "pending",
-      subtotal_paise: subtotal, delivery_fee_paise: q.deliveryPaise, delivery_gst_paise: q.gstPaise, total_paise: q.totalPaise, distance_km: q.distance, eta_minutes: (r.prep_minutes || 25) + q.eta - 20,
+      subtotal_paise: subtotal, delivery_fee_paise: q.deliveryPaise, delivery_gst_paise: q.gstPaise, total_paise: q.totalPaise - rwPaise, distance_km: q.distance, eta_minutes: (r.prep_minutes || 25) + q.eta - 20,
       address, customer_name: clean(b.name, 80), customer_phone: phone, notes: clean(b.notes, 300) || null, placed_at: method === "cod" ? new Date().toISOString() : null, ...(pickup ? { fulfillment: "pickup" } : {}) }).select("*").single();
     order = ins.data;
     if (order) {
@@ -68,9 +72,10 @@ export async function POST(req: Request) {
       else { await db().from("order_events").insert({ order_id: order.id, status: order.status, note: method === "cod" ? "Cash on delivery" : "Waiting for payment" }); await db().from("profiles").update({ phone, full_name: clean(b.name, 80) || undefined }).eq("id", u.id); }
     }
   } else if (error) console.error("[order] place_order failed:", error.message);
-  if (!order) { await giveBack(); return NextResponse.json({ ok: false, error: "save" }, { status: 500 }); }
+  if (!order) { await giveBack(); await giveBackPts(); return NextResponse.json({ ok: false, error: "save" }, { status: 500 }); }
+  if (rwPts > 0) { await db().from("orders").update({ reward_points_used: rwPts, reward_discount_paise: rwPaise }).eq("id", order.id); await db().from("reward_ledger").update({ order_id: order.id }).eq("idempotency_key", rwKey); }
   if (method === "cod") { await announceNewOrder({ ...order, restaurants: r }); return NextResponse.json({ ok: true, code: order.code }); }
   const pay = await createOrderPayment(order, u.id);
-  if (!pay.ok) { await giveBack(); await db().from("orders").update({ status: "cancelled", cancel_reason: "Payment unavailable" }).eq("id", order.id); return NextResponse.json({ ok: false, error: "unavailable" }, { status: 503 }); }
+  if (!pay.ok) { await giveBack(); await db().from("orders").update({ status: "cancelled", cancel_reason: "Payment unavailable" }).eq("id", order.id); await returnRedeemed(order.id); return NextResponse.json({ ok: false, error: "unavailable" }, { status: 503 }); }
   return NextResponse.json({ ...pay, code: order.code, name: clean(b.name, 80), phone });
 }

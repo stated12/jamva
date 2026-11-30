@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { notify, whatsappOrder } from "./notify";
 import { rupees } from "./format";
+import { awardForDelivered, returnRedeemed, reverseEarn } from "./rewards";
 import { announceToDrivers, getDriverCfg, riderPay } from "./drivers";
 /** Marks an online order as paid and tells the restaurant. Idempotent: running it twice does nothing the second time. */
 export async function markOrderPaid(orderId: string, paymentId: string) {
@@ -29,7 +30,7 @@ export async function refundOrder(orderId: string) {
   if (!o || o.payment_method !== "online" || !["paid", "refund_due"].includes(o.payment_status) || !o.razorpay_payment_id) return; // refund_due can be retried
   try {
     const rf = await refundRzpPayment(o.razorpay_payment_id, o.total_paise / 100, { order: o.code });
-    await db().from("orders").update({ payment_status: "refunded" }).eq("id", orderId).in("payment_status", ["paid", "refund_due"]); await db().from("payments").update({ status: "refunded" }).eq("order_id", orderId);
+    await db().from("orders").update({ payment_status: "refunded" }).eq("id", orderId).in("payment_status", ["paid", "refund_due"]); await reverseEarn(orderId); await db().from("payments").update({ status: "refunded" }).eq("order_id", orderId);
     return rf?.id as string | undefined;
   } catch (e: any) {
     // Razorpay says the payment is already fully refunded (earlier attempt succeeded but we missed the reply): treat as done.
@@ -56,6 +57,7 @@ export async function setOrderStatus(orderId: string, status: string, note?: str
   if (status === "delivered" && o.payment_method === "cod") await db().from("orders").update({ payment_status: "cod_collected" }).eq("id", orderId);
   if (status === "delivered" && o.driver_id) await db().from("orders").update({ driver_pay_paise: riderPay(o.delivery_fee_paise, await getDriverCfg()) }).eq("id", orderId);
   await db().from("order_events").insert({ order_id: orderId, status, note: note || null });
+  if (status === "delivered") await awardForDelivered(orderId); else if (status === "cancelled" || status === "rejected") await returnRedeemed(orderId);
   const rn = (o as any).restaurants?.name; const R: [string, string, string] = [rn || "Restaurant", rn || "रेस्टोरेंट", rn || "રેસ્ટોરન્ટ"];
   const msg: Record<string, [string, string, string]> = { accepted: [`${R[0]} accepted your order`, `${R[1]} ने आपका ऑर्डर स्वीकार किया`, `${R[2]} એ તમારો ઓર્ડર સ્વીકાર્યો`], preparing: [`${R[0]} is preparing your food`, `${R[1]} आपका खाना तैयार कर रहा है`, `${R[2]} તમારું ખાવાનું તૈયાર કરી રહ્યું છે`], ready: [`${R[0]} has your order ready for pickup`, `${R[1]} में आपका ऑर्डर पिकअप के लिए तैयार है`, `${R[2]} માં તમારો ઓર્ડર પિકઅપ માટે તૈયાર છે`], picked_up: ["Your order is on its way", "आपका ऑर्डर रास्ते में है", "તમારો ઓર્ડર રસ્તામાં છે"], delivered: ["Your order was delivered. Enjoy your meal!", "आपका ऑर्डर पहुँच गया। भोजन का आनंद लें!", "તમારો ઓર્ડર પહોંચી ગયો. ભોજનનો આનંદ માણો!"], rejected: [`${R[0]} could not accept your order`, `${R[1]} आपका ऑर्डर स्वीकार नहीं कर सका`, `${R[2]} તમારો ઓર્ડર સ્વીકારી શક્યું નહીં`], cancelled: ["Order cancelled", "ऑर्डर रद्द हुआ", "ઓર્ડર રદ થયો"] };
   if (status === "delivered" && ownerId) await notify(ownerId, { title: [`Order ${o.code} completed`, `ऑर्डर ${o.code} पूरा हुआ`, `ઓર્ડર ${o.code} પૂર્ણ થયો`], body: [`${rupees(o.subtotal_paise || 0)} added to your sales.${o.payment_method === "cod" ? " Cash collected." : " Paid online."}`, `${rupees(o.subtotal_paise || 0)} आपकी बिक्री में जुड़ा।${o.payment_method === "cod" ? " नकद मिला।" : " ऑनलाइन भुगतान हुआ।"}`, `${rupees(o.subtotal_paise || 0)} તમારા વેચાણમાં ઉમેરાયા.${o.payment_method === "cod" ? " રોકડ મળી." : " ઑનલાઇન ચુકવણી થઈ."}`], href: "/partner/dashboard" });

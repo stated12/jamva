@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
-import { clean, todayIST } from "@/lib/format";
+import { clean, todayIST, normPhone, isPhone } from "@/lib/format";
 import { getListing, getVendorListing } from "@/lib/pricing";
 import { notify } from "@/lib/notify";
 import { refundOrder, setOrderStatus } from "@/lib/orders";
@@ -138,4 +138,20 @@ export async function addAdjustment(fd: FormData) {
   if (!id || !Number.isFinite(amt) || amt === 0 || Math.abs(amt) > 100000000 || note.length < 3) back("Enter a store, a non-zero amount and a reason.");
   const { error } = await db().from("merchant_ledger").insert({ restaurant_id: id, kind: "adjustment", amount_paise: amt, status: "paid", idempotency_key: "adj:" + crypto.randomUUID(), note }); if (error) back(error.message);
   console.log("[audit] adjustment", id, amt, note); revalidatePath("/admin/payouts"); back("Adjustment recorded.", true);
+}
+
+// ---- Rewards settings ----
+const num = (v: FormDataEntryValue | null, lo: number, hi: number, d: number) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
+export async function saveRewardSettings(fd: FormData) {
+  await requireAdmin();
+  const patch = { enabled: fd.get("enabled") === "on", points_per_100: num(fd.get("points_per_100"), 0, 100, 5), min_order_paise: num(fd.get("min_order"), 0, 100000, 100) * 100, point_value_paise: num(fd.get("point_value_paise"), 1, 100, 10), max_redeem_pct: num(fd.get("max_redeem_pct"), 0, 50, 20), expiry_days: num(fd.get("expiry_days"), 30, 1095, 365), first_order_bonus: num(fd.get("first_order_bonus"), 0, 1000, 50), referrer_bonus: num(fd.get("referrer_bonus"), 0, 1000, 100), referee_bonus: num(fd.get("referee_bonus"), 0, 1000, 50), max_referrals: num(fd.get("max_referrals"), 0, 200, 20), tier_regular: num(fd.get("tier_regular"), 1, 1e6, 500), tier_plus: num(fd.get("tier_plus"), 1, 1e6, 2000), tier_champion: num(fd.get("tier_champion"), 1, 1e6, 5000), updated_at: new Date().toISOString() };
+  const { error } = await db().from("reward_settings").update(patch).eq("id", 1); if (error) redirect("/admin/rewards?err=" + encodeURIComponent(error.message));
+  console.log("[audit] reward settings changed", JSON.stringify(patch)); revalidatePath("/admin/rewards"); redirect("/admin/rewards?ok=Saved.");
+}
+export async function adjustPoints(fd: FormData) {
+  await requireAdmin(); const phone = normPhone(clean(fd.get("phone"), 20)), pts = Math.trunc(Number(fd.get("points"))), note = clean(fd.get("note"), 120);
+  if (!isPhone(phone) || !Number.isFinite(pts) || pts === 0 || Math.abs(pts) > 10000 || note.length < 3) redirect("/admin/rewards?err=" + encodeURIComponent("Enter the customer phone, a non-zero point amount and a reason."));
+  const { data: p } = await db().from("profiles").select("id").eq("phone", phone).limit(1).maybeSingle(); if (!p) redirect("/admin/rewards?err=" + encodeURIComponent("No customer with that phone number."));
+  const { error } = await db().from("reward_ledger").insert({ user_id: p.id, kind: "adjust", points: pts, note, idempotency_key: "adj:" + crypto.randomUUID() }); if (error) redirect("/admin/rewards?err=" + encodeURIComponent(error.message));
+  console.log("[audit] points adjusted", p.id, pts, note); revalidatePath("/admin/rewards"); redirect("/admin/rewards?ok=Adjustment recorded.");
 }

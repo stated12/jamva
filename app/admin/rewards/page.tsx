@@ -1,0 +1,21 @@
+import { db } from "@/lib/db";
+import { getSettings } from "@/lib/rewards";
+import { dateFmt } from "@/lib/format";
+import { saveRewardSettings, adjustPoints } from "../actions";
+import AdminFlash from "@/components/AdminFlash";
+export const dynamic = "force-dynamic";
+export default async function Page({ searchParams }: { searchParams: Promise<{ err?: string; ok?: string }> }) {
+  const sp = await searchParams; const s = await getSettings();
+  const { data: all } = await db().from("reward_ledger").select("points,kind").limit(20000);
+  const rows = all || []; const outstanding = rows.reduce((a: number, r: any) => a + r.points, 0); const issued = rows.filter((r: any) => r.points > 0).reduce((a: number, r: any) => a + r.points, 0);
+  const { data: recent } = await db().from("reward_ledger").select("id,kind,points,note,created_at").order("created_at", { ascending: false }).limit(20);
+  const F = ({ n, l, v }: { n: string; l: string; v: number }) => <div><label className="label">{l}</label><input name={n} type="number" min={0} defaultValue={v} className="input" /></div>;
+  return (<div><h1 className="text-3xl">Jamva Rewards</h1><div className="mt-3"><AdminFlash err={sp.err} ok={sp.ok} /></div>
+    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3"><div className="card p-4"><p className="text-xs font-bold text-muted">Points outstanding</p><p className="text-2xl font-extrabold">{outstanding}</p></div><div className="card p-4"><p className="text-xs font-bold text-muted">Possible liability (max)</p><p className="text-2xl font-extrabold">₹{((outstanding * s.point_value_paise) / 100).toLocaleString("en-IN")}</p></div><div className="card p-4"><p className="text-xs font-bold text-muted">Points ever issued</p><p className="text-2xl font-extrabold">{issued}</p></div></div>
+    <p className="mt-3 text-sm text-muted">Rewards are a discount scheme, not cash. Redemption is capped as a share of the item total, and expired, cancelled and refunded points are removed automatically. Switch rewards on only when you are comfortable with these numbers.</p>
+    <form action={saveRewardSettings} className="card mt-4 grid gap-3 p-5 sm:grid-cols-3"><label className="flex items-center gap-2 font-bold sm:col-span-3"><input type="checkbox" name="enabled" defaultChecked={s.enabled} className="h-4 w-4" /> Rewards switched on (customers earn and spend points)</label>
+      <F n="points_per_100" l="Points earned per ₹100" v={s.points_per_100} /><F n="min_order" l="Minimum item total to earn (₹)" v={s.min_order_paise / 100} /><F n="point_value_paise" l="Value of 1 point (paise)" v={s.point_value_paise} /><F n="max_redeem_pct" l="Max % of item total payable with points" v={s.max_redeem_pct} /><F n="expiry_days" l="Points expire after (days)" v={s.expiry_days} /><F n="first_order_bonus" l="First order bonus (points)" v={s.first_order_bonus} /><F n="referrer_bonus" l="Referrer bonus (points)" v={s.referrer_bonus} /><F n="referee_bonus" l="Friend's welcome bonus (points)" v={s.referee_bonus} /><F n="max_referrals" l="Max referral rewards per person" v={s.max_referrals} /><F n="tier_regular" l="Regular tier from (points earned)" v={s.tier_regular} /><F n="tier_plus" l="Plus tier from" v={s.tier_plus} /><F n="tier_champion" l="Champion tier from" v={s.tier_champion} />
+      <div className="sm:col-span-3"><button className="btn btn-primary">Save settings</button></div></form>
+    <form action={adjustPoints} className="card mt-6 flex flex-wrap gap-2 p-5"><b className="w-full">Manual adjustment (goodwill or correction, always logged)</b><input name="phone" placeholder="Customer phone" className="input !w-48" required /><input name="points" type="number" placeholder="+50 or -50" className="input !w-32" required /><input name="note" placeholder="Reason" className="input !w-64" required /><button className="btn btn-dark">Record</button></form>
+    <section className="card mt-6 p-5"><h2 className="text-2xl">Recent activity</h2><ul className="mt-3 space-y-1 text-sm">{(recent || []).map((r: any) => <li key={r.id}>{dateFmt(r.created_at)} · {r.kind} · <b>{r.points > 0 ? "+" : ""}{r.points}</b> · {r.note}</li>)}{!(recent || []).length && <li className="text-muted">Nothing yet.</li>}</ul></section></div>);
+}
