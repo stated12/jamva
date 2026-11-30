@@ -19,8 +19,16 @@ async function bounce(msg?: string): Promise<void> {
 export async function reconcileNow() { await requireAdmin(); await reconcilePayments(); revalidatePath("/admin/health"); }
 export async function restaurantDecision(fd: FormData) {
   await requireAdmin(); const id = clean(fd.get("id"), 40), act = clean(fd.get("act"), 20), note = clean(fd.get("note"), 300) || null;
-  const { data: r } = await db().from("restaurants").select("id,name,owner_id,trial_until,kind").eq("id", id).maybeSingle(); if (!r) return bounce("Restaurant not found."); if (!act) return bounce("The button tap was not received. Refresh and try again.");
+  const { data: r } = await db().from("restaurants").select("id,name,owner_id,trial_until,kind,licence_verified,pharmacist_verified").eq("id", id).maybeSingle(); if (!r) return bounce("Restaurant not found."); if (!act) return bounce("The button tap was not received. Refresh and try again.");
+  if (act === "verify_licence" || act === "verify_pharmacist" || act === "unverify") {
+    if (r.kind !== "pharmacy") return bounce("Only pharmacies have licence checks.");
+    const patch = act === "unverify" ? { licence_verified: false, pharmacist_verified: false } : act === "verify_licence" ? { licence_verified: true } : { pharmacist_verified: true };
+    const up = await db().from("restaurants").update(patch).eq("id", id); if (up.error) return bounce(up.error.message);
+    console.log("[audit] pharmacy check", act, "restaurant", id, "by admin");
+    revalidatePath("/admin/restaurants"); return bounce();
+  }
   if (act === "approve") {
+    if (r.kind === "pharmacy" && !(r.licence_verified && r.pharmacist_verified)) return bounce("A pharmacy cannot go live until both the drug licence and the registered pharmacist are verified.");
     const l = r.kind === "street_vendor" ? await getVendorListing() : await getListing(); const d = new Date(todayIST() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + (l.trial_days || 90));
     const up = await db().from("restaurants").update({ status: "approved", approved_at: new Date().toISOString(), trial_until: r.trial_until || d.toISOString().slice(0, 10), admin_note: note }).eq("id", id).select("id,status").maybeSingle();
     if (up.error || up.data?.status !== "approved") { console.error("[admin] approve failed", up.error?.message); return bounce(up.error?.message || "The restaurant could not be approved (no row updated)."); }

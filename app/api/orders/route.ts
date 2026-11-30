@@ -44,6 +44,7 @@ export async function POST(req: Request) {
   const method = b.method === "cod" ? "cod" : "online";
   if (method === "cod" && !fees.cod_enabled) return NextResponse.json({ ok: false, error: "cod_off" }, { status: 409 });
   if (method === "online" && !fees.online_enabled) return NextResponse.json({ ok: false, error: "online_off" }, { status: 409 });
+  if (want.some((w) => byId.get(w.id)?.rx_required)) return NextResponse.json({ ok: false, error: "rx" }, { status: 409 });
   const reserved: { id: string; qty: number }[] = []; const giveBack = async () => { for (const x of reserved) await db().rpc("return_stock", { p_item: x.id, p_qty: x.qty }); };
   for (const w of want) { const i = byId.get(w.id); if (i.stock_qty == null) continue; const { data: got, error: se } = await db().rpc("take_stock", { p_item: i.id, p_qty: w.qty }); if (se || !got) { await giveBack(); return NextResponse.json({ ok: false, error: "stock", item: i.name }, { status: 409 }); } reserved.push(w); }
   // One database transaction: order, items, first event and profile update succeed or fail together. The order code is allocated collision-free inside it.

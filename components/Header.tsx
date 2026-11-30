@@ -11,7 +11,7 @@ import MenuCloser from "./MenuCloser";
 export default async function Header() {
   const p = await getProfile(); const { t, lang } = await getT();
   const [own, rid] = p ? await Promise.all([db().from("restaurants").select("id", { count: "exact", head: true }).eq("owner_id", p.id).then((x: any) => (x.count || 0) > 0, () => false), db().from("drivers").select("id", { count: "exact", head: true }).eq("user_id", p.id).then((x: any) => (x.count || 0) > 0, () => false)]) : [false, false];
-  const nav = [["/restaurants", t("nav_restaurants")], ["/street-vendors", t("nav_street")], ["/grocery", t("nav_grocery")], ["/drivers", t("nav_ride")], ["/partner", t("nav_partner")], ["/about", t("nav_about")]] as const;
+  const nav = [["/restaurants", t("nav_restaurants")], ["/street-vendors", t("nav_street")], ["/grocery", t("nav_grocery")], ["/pharmacy", t("nav_medical")], ["/artisans", t("nav_artisans")], ["/drivers", t("nav_ride")], ["/partner", t("nav_partner")], ["/about", t("nav_about")]] as const;
   return (<header className="sticky top-0 z-[2000] border-b border-line bg-cream/90 backdrop-blur">
     <div className="wrap flex h-16 items-center gap-4"><Link href="/" aria-label="Jamva home"><Logo /></Link>
       <nav className="ml-6 hidden items-center gap-6 text-sm font-bold md:flex">{nav.map(([h, l]) => <Link key={h} href={h} className="hover:text-kesar-dark">{l}</Link>)}</nav>
