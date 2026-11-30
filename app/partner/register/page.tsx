@@ -1,3 +1,4 @@
+import ImageField from "@/components/ImageField";
 import Link from "next/link";
 import { registerRestaurant } from "../actions";
 import { listAreas, listCities, resolveCity } from "@/lib/data";
@@ -33,8 +34,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <div><label className="label">{L(["Contact email", "संपर्क ईमेल", "સંપર્ક ઇમેઇલ"])}</label><input name="contact_email" type="email" className="input" /></div>
         <div><label className="label">{L(["FSSAI licence number (14 digits)", "FSSAI लाइसेंस नंबर (14 अंक)", "FSSAI લાઇસન્સ નંબર (14 અંક)"])} ({L(["not needed for Artisan or Street goods", "कारीगर / स्ट्रीट गुड्स के लिए ज़रूरी नहीं", "કારીગર / સ્ટ્રીટ ગુડ્સ માટે જરૂરી નથી"])})</label><input name="fssai_no" inputMode="numeric" maxLength={14} className="input" /></div>
         <div><label className="label">{L(["GSTIN (optional)", "GSTIN (वैकल्पिक)", "GSTIN (વૈકલ્પિક)"])}</label><input name="gstin" maxLength={15} className="input" /></div>
-        <div><label className="label">{L(["Logo (JPG/PNG, max 3 MB)", "लोगो (JPG/PNG, अधिकतम 3 MB)", "લોગો (JPG/PNG, વધુમાં વધુ 3 MB)"])}</label><input name="logo" type="file" accept="image/jpeg,image/png,image/webp" className="input" /></div>
-        <div><label className="label">{L(["Cover photo (max 3 MB)", "कवर फ़ोटो (अधिकतम 3 MB)", "કવર ફોટો (વધુમાં વધુ 3 MB)"])}</label><input name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="input" /></div>
+        <div><label className="label">{L(["Logo (JPG/PNG, max 3 MB)", "लोगो (JPG/PNG, अधिकतम 3 MB)", "લોગો (JPG/PNG, વધુમાં વધુ 3 MB)"])}</label><ImageField name="logo" /></div>
+        <div><label className="label">{L(["Cover photo (max 3 MB)", "कवर फ़ोटो (अधिकतम 3 MB)", "કવર ફોટો (વધુમાં વધુ 3 MB)"])}</label><ImageField name="cover" /></div>
         <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><input type="checkbox" name="veg_only" className="h-4 w-4" /> {L(["Pure vegetarian kitchen", "शुद्ध शाकाहारी रसोई", "શુદ્ધ શાકાહારી રસોડું"])}</label></div></section>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" required className="mt-1 h-4 w-4" /> <span>{L(["I confirm the details are correct and I agree to the", "मैं पुष्टि करता/करती हूँ कि जानकारी सही है और मैं", "હું પુષ્ટિ કરું છું કે વિગતો સાચી છે અને હું"])} <Link href="/restaurant-agreement" className="underline" target="_blank">{L(["Restaurant Agreement", "रेस्टोरेंट एग्रीमेंट", "રેસ્ટોરન્ટ કરાર"])}</Link>{L([".", " से सहमत हूँ।", " સાથે સંમત છું."])}</span></label>
       <button className="btn btn-primary w-full !py-4 text-lg">{t("f_submit")}</button></form>}

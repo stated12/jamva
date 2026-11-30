@@ -1,3 +1,4 @@
+import ImageField from "@/components/ImageField";
 import Link from "next/link";
 import { registerPharmacy } from "@/app/partner/actions";
 import { listAreas, listCities, resolveCity } from "@/lib/data";
@@ -29,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <div><label className="label">Phone *</label><input name="phone" required inputMode="tel" className="input" /></div>
         <div><label className="label">Area *</label><select name="area" required className="input"><option value="">Select</option>{areas.map((a: any) => <option key={a.slug} value={a.slug}>{a.name}</option>)}</select></div>
         <div className="sm:col-span-2"><label className="label">Full address *</label><input name="address" required minLength={8} className="input" /></div>
-        <div className="sm:col-span-2"><label className="label">Logo (optional)</label><input name="logo" type="file" accept="image/jpeg,image/png,image/webp" className="input" /></div></div></section>
+        <div className="sm:col-span-2"><label className="label">Logo (optional)</label><ImageField name="logo" /></div></div></section>
       <section className="card p-5"><h2 className="text-2xl">Licence and pharmacist</h2><div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div><label className="label">Drug licence number *</label><input name="drug_licence_no" required className="input" /></div>
         <div><label className="label">Drug licence copy * (PDF/JPG/PNG)</label><input name="licence_doc" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="input" /></div>

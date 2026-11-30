@@ -53,10 +53,12 @@ export async function updateRestaurant(fd: FormData) {
   const patch: Record<string, any> = { tagline: clean(fd.get("tagline"), 100) || null, description: clean(fd.get("description"), 600) || null, prep_minutes: Math.min(120, Math.max(5, Number(fd.get("prep_minutes")) || 25)),
     min_order_paise: Math.max(0, Math.round((Number(fd.get("min_order")) || 0) * 100)), phone: normPhone(clean(fd.get("phone"), 20)) || r.phone, whatsapp: normPhone(clean(fd.get("whatsapp"), 20)) || null, veg_only: fd.get("veg_only") === "on",
     cuisines: clean(fd.get("cuisines"), 120).split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6) };
+  const sent = (k: string) => { const f = fd.get(k); return !!f && typeof f !== "string" && (f as File).size > 0; };
   const logo = await uploadImage(fd.get("logo"), "logos"), cover = await uploadImage(fd.get("cover"), "covers"); if (logo) patch.logo_url = logo; if (cover) patch.cover_url = cover;
+  const photoFailed = (sent("logo") && !logo) || (sent("cover") && !cover);
   await db().from("restaurants").update(patch).eq("id", r.id);
   await db().from("restaurants").update({ pickup_enabled: fd.get("pickup_enabled") === "on" }).eq("id", r.id); // separate so a missing column can never block the other settings
-  revalidatePath("/partner/dashboard"); redirect("/partner/dashboard?saved=1");
+  revalidatePath("/partner/dashboard"); if (photoFailed) redirect("/partner/dashboard?err=" + encodeURIComponent("Your details were saved, but the photo could not be uploaded. Use a JPG, PNG or WebP photo and try again.")); redirect("/partner/dashboard?saved=1");
 }
 export async function toggleOpen() {
   const { r } = await requireRestaurant(); if (r.status !== "approved") return;
@@ -100,11 +102,11 @@ export async function orderAction(fd: FormData) {
   if (!o) redirect("/partner/dashboard?err=" + encodeURIComponent("Order not found for this restaurant (id " + (id || "empty") + ")"));
   if (!act) redirect("/partner/dashboard?err=" + encodeURIComponent("The button tap was not received. Please refresh and try again."));
   let bad: string | undefined;
-  if (act === "reject" && o.status === "placed") bad = await setOrderStatus(o.id, "rejected", clean(fd.get("reason"), 120) || "Restaurant could not accept this order");
-  else if (act === "next" && NEXT_STATUS[o.status]) bad = await setOrderStatus(o.id, NEXT_STATUS[o.status]);
-  else if (act === "pickup" && o.status === "ready") bad = await setOrderStatus(o.id, "picked_up");
-  else if (act === "handover" && o.status === "ready") { const { data: po } = await db().from("orders").select("address").eq("id", o.id).maybeSingle(); if ((po?.address as any)?.pickup) bad = await setOrderStatus(o.id, "delivered", undefined, true); } // self pickup: customer collected it
-  else if (act === "delivered" && o.status === "picked_up") bad = await setOrderStatus(o.id, "delivered");
+  const actor = { id: r.owner_id || null, role: "vendor" };
+  if (act === "reject" && o.status === "placed") bad = await setOrderStatus(o.id, "rejected", clean(fd.get("reason"), 120) || "Restaurant could not accept this order", false, actor);
+  else if (act === "next" && NEXT_STATUS[o.status]) bad = await setOrderStatus(o.id, NEXT_STATUS[o.status], undefined, false, actor);
+  else if (act === "pickup" || act === "delivered") bad = "Only the delivery partner marks an order collected or delivered. You can mark it ready, and the partner takes it from there.";
+  else if (act === "handover" && o.status === "ready") { const { data: po } = await db().from("orders").select("address").eq("id", o.id).maybeSingle(); if ((po?.address as any)?.pickup) bad = await setOrderStatus(o.id, "delivered", "Customer collected it from the store", true, actor); } // self pickup: customer collected it
   revalidatePath("/partner/dashboard");
   if (!bad) { const { data: after } = await db().from("orders").select("status").eq("id", id).maybeSingle(); if (after?.status === o.status && act !== "reject") bad = `Order is still "${o.status}" after tapping "${act}".`; }
   if (bad) redirect("/partner/dashboard?err=" + encodeURIComponent(bad.slice(0, 200)));

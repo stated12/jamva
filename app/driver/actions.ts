@@ -59,8 +59,8 @@ export async function claimOrder(fd: FormData) {
 export async function driverAction(fd: FormData) {
   const { d } = await requireDriver(); const id = clean(fd.get("id"), 40), act = clean(fd.get("act"), 20);
   const { data: o } = await db().from("orders").select("id,code,status,restaurants:jm_restaurants(owner_id,name)").eq("id", id).eq("driver_id", d.id).maybeSingle(); if (!o) return;
-  if (act === "pickup" && o.status === "ready") await setOrderStatus(o.id, "picked_up", `Picked up by ${d.name}`);
-  else if (act === "delivered" && o.status === "picked_up") await setOrderStatus(o.id, "delivered", `Delivered by ${d.name}`);
+  if (act === "pickup" && o.status === "ready") await setOrderStatus(o.id, "picked_up", `Collected by ${d.name}`, false, { id: d.user_id, role: "driver" });
+  else if (act === "delivered" && o.status === "picked_up") await setOrderStatus(o.id, "delivered", `Delivered by ${d.name}`, false, { id: d.user_id, role: "driver" });
   else if (act === "release" && ["accepted", "preparing", "ready"].includes(o.status)) {
     await db().from("orders").update({ driver_id: null, driver_assigned_at: null }).eq("id", o.id).eq("driver_id", d.id);
     await db().from("order_events").insert({ order_id: o.id, status: o.status, note: `${d.name} released the delivery` });
@@ -75,4 +75,17 @@ export async function saveDriverProfile(fd: FormData) {
   const phone = normPhone(clean(fd.get("phone"), 20));
   await db().from("drivers").update({ phone: isPhone(phone) ? phone : d.phone, vehicle: clean(fd.get("vehicle"), 30) || d.vehicle, vehicle_no: clean(fd.get("vehicle_no"), 20).toUpperCase() || d.vehicle_no, upi_id: clean(fd.get("upi_id"), 60) || null, bank_account: clean(fd.get("bank_account"), 30) || null, bank_ifsc: clean(fd.get("bank_ifsc"), 15).toUpperCase() || null }).eq("id", d.id);
   revalidatePath("/driver/earnings"); redirect("/driver/earnings?saved=1");
+}
+
+/** "Not now": hides this delivery from my list and stops offering it to me again. Someone else can still take it. */
+export async function declineOffer(fd: FormData) {
+  const { d } = await requireDriver(); const id = clean(fd.get("id"), 40);
+  const { data: o } = await db().from("orders").select("id,declined_drivers,driver_id").eq("id", id).maybeSingle(); if (!o || o.driver_id) return;
+  const list: string[] = o.declined_drivers || []; if (!list.includes(d.id)) await db().from("orders").update({ declined_drivers: [...list, d.id].slice(-50) }).eq("id", o.id).is("driver_id", null);
+  revalidatePath("/driver");
+}
+/** One-time position, shared by the rider's own tap. Used only to offer nearby deliveries first. */
+export async function shareRiderPosition(lat: number, lng: number): Promise<boolean> {
+  const { d } = await requireDriver(); if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 6 || lat > 38 || lng < 68 || lng > 98) return false;
+  const { error } = await db().from("drivers").update({ last_lat: lat, last_lng: lng, last_pos_at: new Date().toISOString() }).eq("id", d.id); return !error;
 }
