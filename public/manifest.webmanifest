@@ -1,5 +1,5 @@
 {
-  "name": "Jamva: Food delivery, Ahmedabad",
+  "name": "Jamva: Neighbourhood delivery, Ahmedabad",
   "short_name": "Jamva",
   "description": "Pay for the food, not the platform. Zero commission restaurants, one honest delivery fee.",
   "start_url": "/?source=pwa",
@@ -15,6 +15,8 @@
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Grocery", "url": "/grocery", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Medical", "url": "/pharmacy", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Restaurants", "url": "/restaurants", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "My orders", "url": "/orders", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
