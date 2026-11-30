@@ -2,13 +2,13 @@ import { db } from "./db";
 import { todayIST } from "./format";
 import { SEED_AREAS, SEED_CITIES } from "./seed";
 /** A restaurant is visible to customers when approved and inside its free trial or a paid listing year. */
-export async function listRestaurants(opts: { area?: string; q?: string; veg?: boolean; limit?: number; kind?: "street" | "restaurant" | "kirana" | "artisan" | "pharmacy"; openOnly?: boolean } = {}) {
+export async function listRestaurants(opts: { area?: string; q?: string; veg?: boolean; limit?: number; kind?: "street" | "restaurant" | "kirana" | "artisan" | "pharmacy" | "street_goods"; openOnly?: boolean } = {}) {
   const t = todayIST();
   let q = db().from("restaurants").select("id,slug,name,kind,landmark,lat,lng,tagline,cuisines,logo_url,cover_url,veg_only,prep_minutes,min_order_paise,is_open,area_id,areas:jm_areas(name,slug)").eq("status", "approved").or(`trial_until.gte.${t},listing_paid_until.gte.${t}`).order("is_open", { ascending: false }).order("name").limit(opts.limit || 60);
   if (opts.veg) q = q.eq("veg_only", true);
   if (opts.kind === "street") q = q.eq("kind", "street_vendor").eq("is_open", true);
-  if (opts.kind === "restaurant") q = q.not("kind", "in", "(street_vendor,kirana,artisan,pharmacy)");
-  if (opts.kind === "kirana" || opts.kind === "artisan" || opts.kind === "pharmacy") q = q.eq("kind", opts.kind);
+  if (opts.kind === "restaurant") q = q.not("kind", "in", "(street_vendor,kirana,artisan,pharmacy,street_goods)");
+  if (opts.kind === "kirana" || opts.kind === "artisan" || opts.kind === "pharmacy" || opts.kind === "street_goods") q = q.eq("kind", opts.kind);
   if (opts.openOnly) q = q.eq("is_open", true);
   if (opts.q) q = q.ilike("name", `%${opts.q.replace(/[%,()]/g, "")}%`);
   const { data } = await q;

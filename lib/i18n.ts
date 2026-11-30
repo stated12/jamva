@@ -5,7 +5,7 @@ export const LANGS: [Lang, string][] = [["en", "English"], ["hi", "हिन्�
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 const D: Record<string, [string, string, string]> = {
   // header + menu
-  nav_restaurants: ["Restaurants", "रेस्टोरेंट", "રેસ્ટોરન્ટ"], nav_street: ["Street Vendors", "स्ट्रीट वेंडर", "સ્ટ્રીટ વેન્ડર"], nav_medical: ["Medical", "मेडिकल", "મેડિકલ"], nav_artisans: ["Artisans", "कारीगर", "કારીગર"], nav_grocery: ["Grocery", "किराना", "કિરાણા"], nav_ride: ["Ride with us", "हमारे साथ डिलीवरी करें", "અમારી સાથે ડિલિવરી કરો"],
+  nav_restaurants: ["Restaurants", "रेस्टोरेंट", "રેસ્ટોરન્ટ"], nav_street: ["Street Vendors", "स्ट्रीट वेंडर", "સ્ટ્રીટ વેન્ડર"], nav_goods: ["Street Goods", "स्ट्रीट गुड्स", "સ્ટ્રીટ ગુડ્સ"], nav_medical: ["Medical", "मेडिकल", "મેડિકલ"], nav_artisans: ["Artisans", "कारीगर", "કારીગર"], nav_grocery: ["Grocery", "किराना", "કિરાણા"], nav_ride: ["Ride with us", "हमारे साथ डिलीवरी करें", "અમારી સાથે ડિલિવરી કરો"],
   nav_partner: ["For restaurants", "रेस्टोरेंट के लिए", "રેસ્ટોરન્ટ માટે"], nav_about: ["About", "हमारे बारे में", "અમારા વિશે"], signin: ["Sign in", "साइन इन", "સાઇન ઇન"],
   menu_orders: ["My orders", "मेरे ऑर्डर", "મારા ઓર્ડર"], menu_account: ["Account", "खाता", "ખાતું"], menu_partner: ["Partner dashboard", "पार्टनर डैशबोर्ड", "પાર્ટનર ડેશબોર્ડ"], menu_rider: ["Rider app", "राइडर ऐप", "રાઇડર એપ"], menu_admin: ["Admin", "एडमिन", "એડમિન"], signout: ["Sign out", "साइन आउट", "સાઇન આઉટ"],
   // join

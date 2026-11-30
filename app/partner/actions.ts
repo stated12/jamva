@@ -12,8 +12,8 @@ import { requireRestaurant } from "@/lib/session";
 import { setOrderStatus, NEXT_STATUS } from "@/lib/orders";
 import { createAccount } from "../actions";
 import { resolveCity, findArea } from "@/lib/data";
-const KINDS: Record<string, string> = { "Restaurant": "restaurant", "Cloud Kitchen": "cloud_kitchen", "Cafe / Bakery": "cafe_bakery", "Grocery / Kirana": "kirana", "Artisan / Handmade": "artisan" };
-const GOODS = ["kirana", "artisan", "pharmacy"];
+const KINDS: Record<string, string> = { "Restaurant": "restaurant", "Cloud Kitchen": "cloud_kitchen", "Cafe / Bakery": "cafe_bakery", "Grocery / Kirana": "kirana", "Artisan / Handmade": "artisan", "Street goods seller": "street_goods" };
+const GOODS = ["kirana", "artisan", "pharmacy", "street_goods"];
 const AMD = { minLat: 22.85, maxLat: 23.25, minLng: 72.35, maxLng: 72.75 };
 const inAmd = (lat: number, lng: number) => lat > AMD.minLat && lat < AMD.maxLat && lng > AMD.minLng && lng < AMD.maxLng;
 
@@ -25,7 +25,7 @@ export async function registerRestaurant(fd: FormData) {
   const geo = await resolveCity(clean(fd.get("city"), 60)); if (!geo.live) redirect("/partner/register?city=" + encodeURIComponent(geo.name));
   if (name.length < 2 || address.length < 8 || !isPhone(phone) || !areaSlug) redirect("/partner/register?e=invalid");
   const kindSel = KINDS[clean(fd.get("category"), 30)] || "restaurant";
-  if (kindSel !== "artisan" && !/^\d{14}$/.test(fssai)) redirect("/partner/register?e=fssai");
+  if (kindSel !== "artisan" && kindSel !== "street_goods" && !/^\d{14}$/.test(fssai)) redirect("/partner/register?e=fssai");
   if (!user) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || password.length < 8 || owner.length < 2) redirect("/partner/register?e=invalid");
     const err = await createAccount(email, password, owner, phone); if (err) redirect("/partner/register?e=" + err);
