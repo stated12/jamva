@@ -16,9 +16,9 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakart
 const deva = Noto_Sans_Devanagari({ subsets: ["devanagari"], variable: "--font-deva", display: "swap" });
 const guj = Noto_Sans_Gujarati({ subsets: ["gujarati"], variable: "--font-guj", display: "swap" });
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL), title: { default: "Jamva: Pay for the food. Not the platform.", template: "%s | Jamva" },
-  description: "Food delivery in Ahmedabad with zero commission restaurants, no platform fee and one honest delivery fee.", manifest: "/manifest.webmanifest",
-  openGraph: { type: "website", siteName: "Jamva", title: "Jamva: Pay for the food. Not the platform.", description: "Zero commission. No platform fee. One honest delivery fee. Launching in Ahmedabad.", images: ["/og.png"] },
+  metadataBase: new URL(SITE_URL), title: { default: "Jamva: Your Neighbourhood Commerce and Delivery Platform", template: "%s | Jamva" },
+  description: "More than food delivery. Restaurants, street vendors, grocery, medical stores, artisans and street goods in Ahmedabad. Zero commission, one honest delivery fee.", manifest: "/manifest.webmanifest",
+  openGraph: { type: "website", siteName: "Jamva", title: "Jamva: Your Neighbourhood Commerce and Delivery Platform", description: "Zero commission. No platform fee. One honest delivery fee. Launching in Ahmedabad.", images: ["/og.png"] },
   twitter: { card: "summary_large_image" }, appleWebApp: { capable: true, title: "Jamva", statusBarStyle: "default" },
 };
 export const viewport: Viewport = { themeColor: "#F08A00", width: "device-width", initialScale: 1 };
