@@ -155,3 +155,20 @@ export async function adjustPoints(fd: FormData) {
   const { error } = await db().from("reward_ledger").insert({ user_id: p.id, kind: "adjust", points: pts, note, idempotency_key: "adj:" + crypto.randomUUID() }); if (error) redirect("/admin/rewards?err=" + encodeURIComponent(error.message));
   console.log("[audit] points adjusted", p.id, pts, note); revalidatePath("/admin/rewards"); redirect("/admin/rewards?ok=Adjustment recorded.");
 }
+
+// ---- Support tickets ----
+export async function ticketUpdate(fd: FormData) {
+  const admin = await requireAdmin(); const code = clean(fd.get("code"), 12), body = clean(fd.get("body"), 2000), internal = fd.get("internal") === "on";
+  const status = clean(fd.get("status"), 20), priority = clean(fd.get("priority"), 10), assign = fd.get("assign") === "me";
+  const { data: t } = await db().from("tickets").select("id,user_id,status,subject,created_at,assigned_to").eq("code", code).maybeSingle(); if (!t) redirect("/admin/support");
+  const patch: Record<string, any> = { updated_at: new Date().toISOString() };
+  if (["open", "assigned", "in_progress", "awaiting_response", "resolved", "closed"].includes(status)) { patch.status = status; patch.resolved_at = status === "resolved" || status === "closed" ? new Date().toISOString() : null; }
+  if (["low", "normal", "high", "urgent"].includes(priority)) patch.priority = priority;
+  if (assign) { patch.assigned_to = admin.id; if (!patch.status && t.status === "open") patch.status = "assigned"; }
+  if (body.length >= 2) await db().from("ticket_messages").insert({ ticket_id: t.id, author_id: admin.id, author_role: "admin", body, internal });
+  const { error } = await db().from("tickets").update(patch).eq("id", t.id); if (error) redirect("/admin/support/" + code + "?err=" + encodeURIComponent(error.message));
+  const visibleReply = body.length >= 2 && !internal, statusChanged = patch.status && patch.status !== t.status;
+  if (visibleReply || statusChanged) await notify(t.user_id, { title: [`Update on your support request ${code}`, `आपके सहायता अनुरोध ${code} पर अपडेट`, `તમારી સહાય વિનંતી ${code} પર અપડેટ`], body: visibleReply ? [body.slice(0, 140), body.slice(0, 140), body.slice(0, 140)] : [`Status: ${patch.status.replace("_", " ")}`, `स्थिति: ${patch.status.replace("_", " ")}`, `સ્થિતિ: ${patch.status.replace("_", " ")}`], href: "/support/" + code });
+  console.log("[audit] ticket", code, JSON.stringify({ status: patch.status, priority: patch.priority, internal, replied: body.length >= 2 }));
+  revalidatePath("/admin/support"); redirect("/admin/support/" + code + "?ok=Updated.");
+}
