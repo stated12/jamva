@@ -58,7 +58,7 @@ export async function setOrderStatus(orderId: string, status: string, note?: str
   if (status === "delivered" && o.driver_id) await db().from("orders").update({ driver_pay_paise: riderPay(o.delivery_fee_paise, await getDriverCfg()) }).eq("id", orderId);
   { const ev = await db().from("order_events").insert({ order_id: orderId, status, note: note || null, actor_id: actor?.id || null, actor_role: actor?.role || (admin ? "admin" : null) }); if (ev.error) await db().from("order_events").insert({ order_id: orderId, status, note: note || null }); } // older databases without the actor columns still record the event
   if (status === "delivered") await awardForDelivered(orderId); else if (status === "cancelled" || status === "rejected") await returnRedeemed(orderId);
-  const rn = (o as any).restaurants?.name; const R: [string, string, string] = [rn || "Restaurant", rn || "रेस्टोरेंट", rn || "રેસ્ટોરન્ટ"];
+  const rn = (o as any).restaurants?.name; const R: [string, string, string] = [rn || "The store", rn || "दुकान", rn || "દુકાન"];
   const food = ["restaurant", "cloud_kitchen", "cafe_bakery", "street_vendor", ""].includes(rkind); const pickupOrder = !!(o.address as any)?.pickup; const hasRider = !!o.driver_id;
   const T3 = (a: string, b: string, c: string): [string, string, string] => [a, b, c];
   const msg: Record<string, [string, string, string]> = {
@@ -98,7 +98,7 @@ export async function sweepStaleOrders() {
     const cutoff = new Date(Date.now() - 20 * 60000).toISOString();
     const { data } = await db().from("orders").select("id,code,restaurant_id").eq("status", "placed").lt("placed_at", cutoff).limit(20);
     for (const o of data || []) {
-      const bad = await setOrderStatus(o.id, "cancelled", "Restaurant did not respond in time"); if (bad) continue;
+      const bad = await setOrderStatus(o.id, "cancelled", "The store did not respond in time"); if (bad) continue;
       const { data: r } = await db().from("restaurants").select("owner_id,name").eq("id", o.restaurant_id).maybeSingle();
       if (r?.owner_id) await notify(r.owner_id, { title: [`Order ${o.code} expired`, `ऑर्डर ${o.code} की समय-सीमा खत्म`, `ઓર્ડર ${o.code} ની સમય-મર્યાદા પૂરી`], body: ["It was not accepted within 20 minutes, so it was cancelled and the customer was refunded.", "20 मिनट में स्वीकार नहीं हुआ, इसलिए रद्द कर ग्राहक को रिफंड किया गया।", "20 મિનિટમાં સ્વીકાર્યો નહીં, તેથી રદ કરી ગ્રાહકને રિફંડ કર્યું."], href: "/partner/dashboard" });
     }
