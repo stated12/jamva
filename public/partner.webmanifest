@@ -2,7 +2,7 @@
   "id": "/partner",
   "name": "Jamva Partner",
   "short_name": "Jamva Partner",
-  "description": "Open or close your kitchen or cart, manage your menu and hear new orders.",
+  "description": "Open or close your shop, kitchen or cart, manage your products and hear new orders.",
   "start_url": "/partner/dashboard?source=pwa",
   "scope": "/partner",
   "display": "standalone",
@@ -47,7 +47,7 @@
       ]
     },
     {
-      "name": "Menu",
+      "name": "Products",
       "url": "/partner/menu",
       "icons": [
         {

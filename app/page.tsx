@@ -23,7 +23,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <p className="mt-5 max-w-lg text-lg text-[#4a3d33]">{tr("h_lead", { fee: lowest })}</p>
           <div className="mt-7 flex flex-wrap gap-3"><Link href="/restaurants" className="btn btn-primary">{tr("h_browse")}</Link><Link href="/partner" className="btn btn-line">{tr("ft_list")}</Link><InstallApp label={tr("install_app")} className="btn btn-line" /></div>
           <p className="mt-5 text-sm font-semibold text-[#6d5a48]">{tr("h_pay")}</p></div>
-        <div className="relative rise mx-auto w-full max-w-sm"><div className="overflow-hidden rounded-[2rem] shadow-2xl"><Image src="/brand/app-phone.jpg" alt="The Jamva app: order food, restaurants near you, track your order" width={542} height={898} priority className="h-auto w-full" /></div>
+        <div className="relative rise mx-auto w-full max-w-sm"><div className="overflow-hidden rounded-[2rem] shadow-2xl"><Image src="/brand/app-phone.jpg" alt="The Jamva app: food, grocery, medicines and more from local sellers, with live order tracking" width={542} height={898} priority className="h-auto w-full" /></div>
           <div className="absolute -bottom-4 -left-4 rotate-[-3deg] rounded-2xl bg-white px-4 py-3 shadow-xl"><p className="text-xs font-bold text-muted">{tr("h_pf")}</p><p className="font-display text-2xl text-leaf">₹0</p></div>
           <div className="absolute -right-3 top-8 rotate-[4deg] rounded-2xl bg-[#7A1D11] px-4 py-3 text-white shadow-xl"><p className="text-xs font-bold text-white/70">{tr("h_rc")}</p><p className="font-display text-2xl">0%</p></div></div></div></section>
 
