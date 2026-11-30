@@ -103,3 +103,39 @@ export async function addCity(fd: FormData) {
   await requireAdmin(); const name = clean(fd.get("name"), 60); if (name.length < 2) return;
   await db().from("cities").upsert({ slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""), name, state: clean(fd.get("state"), 60) || null, status: "waitlist", sort_order: 200 }, { onConflict: "slug" }); revalidatePath("/admin/cities");
 }
+
+// ---- Merchant payouts (manual now; the same rows will be used when RazorpayX is activated) ----
+const istDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+function back(msg: string, ok = false): never { redirect("/admin/payouts?" + (ok ? "ok=" : "err=") + encodeURIComponent(msg)); }
+export async function verifyBank(fd: FormData) {
+  await requireAdmin(); const id = clean(fd.get("id"), 40);
+  const { error } = await db().from("restaurants").update({ bank_verified: true }).eq("id", id); if (error) back(error.message);
+  console.log("[audit] bank verified for restaurant", id); revalidatePath("/admin/payouts"); back("Bank details marked verified.", true);
+}
+export async function createPayout(fd: FormData) {
+  await requireAdmin(); const id = clean(fd.get("id"), 40);
+  const { data: r } = await db().from("restaurants").select("id,name,owner_id,bank_verified,bank_account,upi_id").eq("id", id).maybeSingle(); if (!r) back("Store not found.");
+  if (!r!.bank_verified || !(r!.bank_account || r!.upi_id)) back("Verify the bank or UPI details first.");
+  const { merchantBalance } = await import("@/lib/payouts"); const b = await merchantBalance(id);
+  if (b.payable < 100) back("Nothing payable yet (minimum ₹1).");
+  const key = `${id}:${istDay()}`;
+  const { error } = await db().from("merchant_ledger").insert({ restaurant_id: id, kind: "payout", amount_paise: b.payable, status: "pending", method: "manual", idempotency_key: key, note: "Daily settlement " + istDay() });
+  if (error) back(error.code === "23505" ? "A settlement for this store was already created today." : error.message);
+  console.log("[audit] payout created", key, b.payable); revalidatePath("/admin/payouts"); back(`Settlement of ₹${(b.payable / 100).toLocaleString("en-IN")} created. Send it, then mark it paid with the bank reference.`, true);
+}
+export async function settlePayout(fd: FormData) {
+  await requireAdmin(); const id = clean(fd.get("id"), 40), act = clean(fd.get("act"), 10), utr = clean(fd.get("utr"), 40);
+  const { data: p } = await db().from("merchant_ledger").select("id,restaurant_id,amount_paise,status,kind").eq("id", id).maybeSingle(); if (!p || p.kind !== "payout") back("Payout not found.");
+  if (p!.status !== "pending") back("This payout is already " + p!.status + ".");
+  if (act === "paid" && utr.length < 6) back("Enter the bank / UPI reference (UTR) of the transfer.");
+  const { error } = await db().from("merchant_ledger").update(act === "paid" ? { status: "paid", utr, paid_at: new Date().toISOString() } : { status: "failed", note: clean(fd.get("note"), 120) || "Failed", idempotency_key: `failed:${id}` }).eq("id", id).eq("status", "pending"); if (error) back(error.message);
+  const { data: r } = await db().from("restaurants").select("owner_id").eq("id", p!.restaurant_id).maybeSingle();
+  if (r?.owner_id) await notify(r.owner_id, act === "paid" ? { title: ["Payout sent to you", "आपको भुगतान भेजा गया", "તમને ચુકવણી મોકલી"], body: [`₹${(p!.amount_paise / 100).toLocaleString("en-IN")} sent. Reference ${utr}.`, `₹${(p!.amount_paise / 100).toLocaleString("en-IN")} भेजा गया। रेफ़रेंस ${utr}।`, `₹${(p!.amount_paise / 100).toLocaleString("en-IN")} મોકલ્યા. રેફરન્સ ${utr}.`], href: "/partner/earnings" } : { title: ["Payout failed, we will retry", "भुगतान विफल, हम फिर कोशिश करेंगे", "ચુકવણી નિષ્ફળ, ફરી પ્રયાસ કરીશું"], body: ["Please check your bank details.", "कृपया अपने बैंक विवरण जाँचें।", "કૃપા કરીને તમારી બેંક વિગતો ચકાસો."], href: "/partner/earnings" });
+  console.log("[audit] payout", act, id); revalidatePath("/admin/payouts"); back(act === "paid" ? "Marked paid." : "Marked failed. The amount is payable again.", true);
+}
+export async function addAdjustment(fd: FormData) {
+  await requireAdmin(); const id = clean(fd.get("id"), 40), amt = Math.round(Number(fd.get("amount")) * 100), note = clean(fd.get("note"), 120);
+  if (!id || !Number.isFinite(amt) || amt === 0 || Math.abs(amt) > 100000000 || note.length < 3) back("Enter a store, a non-zero amount and a reason.");
+  const { error } = await db().from("merchant_ledger").insert({ restaurant_id: id, kind: "adjustment", amount_paise: amt, status: "paid", idempotency_key: "adj:" + crypto.randomUUID(), note }); if (error) back(error.message);
+  console.log("[audit] adjustment", id, amt, note); revalidatePath("/admin/payouts"); back("Adjustment recorded.", true);
+}

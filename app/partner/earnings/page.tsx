@@ -1,0 +1,26 @@
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { requireRestaurant } from "@/lib/session";
+import { merchantBalance } from "@/lib/payouts";
+import { rupees, dateFmt } from "@/lib/format";
+import { saveBank } from "../actions";
+import { getT } from "@/lib/i18n";
+import { pick, type Tri } from "@/lib/pick";
+export const dynamic = "force-dynamic";
+export default async function Page({ searchParams }: { searchParams: Promise<{ e?: string; saved?: string }> }) {
+  const sp = await searchParams; const { lang } = await getT(); const L = (a: Tri) => pick(lang, a); const { r } = await requireRestaurant();
+  const b = await merchantBalance(r.id).catch(() => null);
+  const { data: led } = await db().from("merchant_ledger").select("*").eq("restaurant_id", r.id).order("created_at", { ascending: false }).limit(30);
+  const tiles: [Tri, number][] = b ? [[["Ready to be paid", "भुगतान के लिए तैयार", "ચુકવણી માટે તૈયાર"], b.payable], [["Today (paid tomorrow)", "आज (कल भुगतान)", "આજે (કાલે ચુકવણી)"], b.today], [["On the way", "रास्ते में", "રસ્તામાં"], b.pending], [["Paid so far", "अब तक भुगतान", "અત્યાર સુધી ચૂકવ્યા"], b.paid]] : [];
+  const msg: Record<string, string> = { bank: "Enter a valid UPI ID, or the holder name, 9-18 digit account number and IFSC.", save: "Could not save. Please try again." };
+  return (<div className="wrap max-w-2xl py-8"><Link href="/partner/dashboard" className="text-sm font-bold underline">← {L(["Dashboard", "डैशबोर्ड", "ડૅશબોર્ડ"])}</Link>
+    <h1 className="mt-2 text-4xl">{L(["Earnings and payouts", "कमाई और भुगतान", "કમાણી અને ચુકવણી"])}</h1>
+    <p className="mt-2 text-muted">{L(["Zero commission: you keep 100% of your item prices. Online orders delivered up to yesterday are paid to your bank or UPI. Cash you collect yourself is already yours.", "शून्य कमीशन: आपको आइटम की पूरी कीमत मिलती है। कल तक डिलीवर हुए ऑनलाइन ऑर्डर का भुगतान आपके बैंक या UPI में होता है। जो नकद आप खुद लेते हैं वह आपका ही है।", "શૂન્ય કમિશન: તમને આઇટમની પૂરી કિંમત મળે છે. ગઈકાલ સુધી ડિલિવર થયેલા ઑનલાઇન ઓર્ડરની ચુકવણી તમારી બેંક કે UPI માં થાય છે. જે રોકડ તમે જાતે લો છો તે તમારી જ છે."])}</p>
+    {sp.saved && <p className="mt-4 rounded-xl bg-leaf-soft p-3 font-semibold text-leaf">{L(["Saved. We will verify your details.", "सहेज लिया। हम आपके विवरण जाँचेंगे।", "સાચવ્યું. અમે તમારી વિગતો ચકાસીશું."])}</p>}
+    {sp.e && <p className="mt-4 rounded-xl bg-soft p-3 text-sm font-semibold text-chilli">{msg[sp.e] || msg.save}</p>}
+    {b && <div className="mt-5 grid grid-cols-2 gap-3">{tiles.map(([l, v], i) => <div key={i} className="card p-4"><p className="text-xs font-bold text-muted">{L(l)}</p><p className="text-2xl font-extrabold">{rupees(v)}</p></div>)}</div>}
+    <section className="card mt-6 p-5"><h2 className="text-2xl">{L(["Where should we send your money?", "भुगतान कहाँ भेजें?", "ચુકવણી ક્યાં મોકલવી?"])}</h2><p className="mt-1 text-sm font-semibold">{r.bank_verified ? <span className="text-leaf">{L(["Verified by Jamva", "Jamva द्वारा सत्यापित", "Jamva દ્વારા ચકાસાયેલ"])}</span> : r.bank_account || r.upi_id ? L(["Waiting for Jamva to verify", "Jamva के सत्यापन का इंतज़ार", "Jamva ની ચકાસણીની રાહ"]) : L(["Not added yet. Payouts cannot be sent until you add and we verify these.", "अभी जोड़ा नहीं। जोड़ने और हमारे सत्यापन के बाद ही भुगतान भेजा जा सकेगा।", "હજી ઉમેર્યું નથી. ઉમેર્યા અને અમે ચકાસ્યા પછી જ ચુકવણી મોકલી શકાશે."])}</p>
+      <form action={saveBank} className="mt-3 grid gap-3 sm:grid-cols-2"><div className="sm:col-span-2"><label className="label">UPI ID</label><input name="upi_id" defaultValue={r.upi_id || ""} placeholder="name@bank" className="input" /></div><div><label className="label">{L(["Account holder name", "खाताधारक का नाम", "ખાતાધારકનું નામ"])}</label><input name="bank_holder" defaultValue={r.bank_holder || ""} className="input" /></div><div><label className="label">{L(["Account number", "खाता संख्या", "ખાતા નંબર"])}</label><input name="bank_account" inputMode="numeric" defaultValue={r.bank_account || ""} className="input" /></div><div><label className="label">IFSC</label><input name="bank_ifsc" maxLength={11} defaultValue={r.bank_ifsc || ""} className="input" /></div><div className="flex items-end"><button className="btn btn-primary w-full">{L(["Save", "सहेजें", "સાચવો"])}</button></div></form>
+      <p className="mt-2 text-xs text-muted">{L(["Changing these needs Jamva to verify them again. Never share your OTP or password with anyone.", "इन्हें बदलने पर Jamva को फिर से सत्यापित करना होगा। अपना OTP या पासवर्ड किसी से साझा न करें।", "આ બદલવાથી Jamva એ ફરી ચકાસવા પડશે. તમારો OTP કે પાસવર્ડ કોઈને ન આપો."])}</p></section>
+    <section className="card mt-6 p-5"><h2 className="text-2xl">{L(["Payout history", "भुगतान का इतिहास", "ચુકવણીનો ઇતિહાસ"])}</h2><ul className="mt-3 space-y-2 text-sm">{(led || []).map((l: any) => <li key={l.id}>{dateFmt(l.created_at)} · <b>{l.kind === "payout" ? L(["Payout", "भुगतान", "ચુકવણી"]) : L(["Adjustment", "समायोजन", "ગોઠવણ"])}</b> {rupees(l.amount_paise)} · {l.status}{l.utr ? " · " + l.utr : ""}{l.note ? " · " + l.note : ""}</li>)}{!(led || []).length && <li className="text-muted">{L(["Nothing yet.", "अभी कुछ नहीं।", "હજી કંઈ નથી."])}</li>}</ul></section></div>);
+}

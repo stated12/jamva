@@ -243,3 +243,15 @@ export async function pauseStore(fd: FormData) {
   if (error) redirect("/partner/hours?e=save");
   revalidatePath("/partner/hours"); redirect("/partner/hours?saved=1");
 }
+
+export async function saveBank(fd: FormData) {
+  const { r } = await requireRestaurant();
+  const holder = clean(fd.get("bank_holder"), 80), acct = clean(fd.get("bank_account"), 20).replace(/\s/g, ""), ifsc = clean(fd.get("bank_ifsc"), 11).toUpperCase(), upi = clean(fd.get("upi_id"), 60);
+  const okBank = /^\d{9,18}$/.test(acct) && /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc) && holder.length >= 3, okUpi = /^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upi);
+  if (!okBank && !okUpi) redirect("/partner/earnings?e=bank");
+  const changed = acct !== (r.bank_account || "") || ifsc !== (r.bank_ifsc || "") || upi !== (r.upi_id || "");
+  const { error } = await db().from("restaurants").update({ bank_holder: holder || null, bank_account: okBank ? acct : null, bank_ifsc: okBank ? ifsc : null, upi_id: okUpi ? upi : null, ...(changed ? { bank_verified: false } : {}) }).eq("id", r.id);
+  if (error) { console.error("[bank] save failed (run 18_merchant_payouts.sql?)", error.message); redirect("/partner/earnings?e=save"); }
+  if (changed) await notifyAdmins({ title: "Payout details to verify", body: r.name, href: "/admin/payouts" });
+  revalidatePath("/partner/earnings"); redirect("/partner/earnings?saved=1");
+}
