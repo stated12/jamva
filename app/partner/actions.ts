@@ -6,6 +6,7 @@ import { authClient, currentUser } from "@/lib/supabase-server";
 import { allow } from "@/lib/ratelimit";
 import { clean, isPhone, normPhone, slugify } from "@/lib/format";
 import { uploadImage, uploadPrivate } from "@/lib/upload";
+import { DAYS } from "@/lib/hours";
 import { blockedMedicine } from "@/lib/pharma";
 import { notifyAdmins } from "@/lib/notify";
 import { requireRestaurant } from "@/lib/session";
@@ -219,4 +220,26 @@ export async function registerPharmacy(fd: FormData) {
   await db().from("profiles").update({ phone, full_name: owner || undefined }).eq("id", user.id);
   await notifyAdmins({ title: "New pharmacy application: verify licence and pharmacist", body: `${name} (${areaSlug}) · licence ${licence}`, href: "/admin/restaurants" });
   redirect("/partner/dashboard?welcome=1");
+}
+
+const T = /^\d{2}:\d{2}$/;
+export async function saveHours(fd: FormData) {
+  const { r } = await requireRestaurant();
+  const hours: Record<string, any> = {};
+  for (const d of DAYS) {
+    const closed = fd.get(d + "_closed") === "on", o = clean(fd.get(d + "_o"), 5), c = clean(fd.get(d + "_c"), 5), bs = clean(fd.get(d + "_bs"), 5), be = clean(fd.get(d + "_be"), 5);
+    if (!closed && !(T.test(o) && T.test(c))) redirect("/partner/hours?e=time");
+    hours[d] = closed ? { closed: true } : { o, c, ...(T.test(bs) && T.test(be) ? { bs, be } : {}) };
+  }
+  const closed_dates = clean(fd.get("closed_dates"), 400).split(/[\s,]+/).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).slice(0, 60);
+  const { error } = await db().from("restaurants").update({ hours, auto_hours: fd.get("auto_hours") === "on", closed_dates }).eq("id", r.id);
+  if (error) { console.error("[hours] save failed (run 17_hours.sql?)", error.message); redirect("/partner/hours?e=save"); }
+  revalidatePath("/partner/hours"); revalidatePath("/partner/dashboard"); redirect("/partner/hours?saved=1");
+}
+export async function pauseStore(fd: FormData) {
+  const { r } = await requireRestaurant(); const h = Number(fd.get("hours") || 0);
+  const until = h > 0 && h <= 72 ? new Date(Date.now() + h * 3600e3).toISOString() : null;
+  const { error } = await db().from("restaurants").update({ paused_until: until }).eq("id", r.id);
+  if (error) redirect("/partner/hours?e=save");
+  revalidatePath("/partner/hours"); redirect("/partner/hours?saved=1");
 }

@@ -1,10 +1,11 @@
+import { isOpenNow } from "@/lib/hours";
 import { db } from "./db";
 import { todayIST } from "./format";
 import { SEED_AREAS, SEED_CITIES } from "./seed";
 /** A restaurant is visible to customers when approved and inside its free trial or a paid listing year. */
 export async function listRestaurants(opts: { area?: string; q?: string; veg?: boolean; limit?: number; kind?: "street" | "restaurant" | "kirana" | "artisan" | "pharmacy" | "street_goods"; openOnly?: boolean } = {}) {
   const t = todayIST();
-  let q = db().from("restaurants").select("id,slug,name,kind,landmark,lat,lng,tagline,cuisines,logo_url,cover_url,veg_only,prep_minutes,min_order_paise,is_open,area_id,areas:jm_areas(name,slug)").eq("status", "approved").or(`trial_until.gte.${t},listing_paid_until.gte.${t}`).order("is_open", { ascending: false }).order("name").limit(opts.limit || 60);
+  let q = db().from("restaurants").select("id,slug,name,kind,landmark,lat,lng,tagline,cuisines,logo_url,cover_url,veg_only,prep_minutes,min_order_paise,is_open,auto_hours,hours,closed_dates,paused_until,area_id,areas:jm_areas(name,slug)").eq("status", "approved").or(`trial_until.gte.${t},listing_paid_until.gte.${t}`).order("is_open", { ascending: false }).order("name").limit(opts.limit || 60);
   if (opts.veg) q = q.eq("veg_only", true);
   if (opts.kind === "street") q = q.eq("kind", "street_vendor").eq("is_open", true);
   if (opts.kind === "restaurant") q = q.not("kind", "in", "(street_vendor,kirana,artisan,pharmacy,street_goods)");
@@ -12,7 +13,9 @@ export async function listRestaurants(opts: { area?: string; q?: string; veg?: b
   if (opts.openOnly) q = q.eq("is_open", true);
   if (opts.q) q = q.ilike("name", `%${opts.q.replace(/[%,()]/g, "")}%`);
   const { data } = await q;
-  let list: any[] = (data || []).filter((r: any) => r.kind !== "street_vendor" || r.is_open); // street carts only show while open
+  let list: any[] = (data || []).map((r: any) => ({ ...r, is_open: isOpenNow(r) })).filter((r: any) => r.kind !== "street_vendor" || r.is_open);
+  if (opts.openOnly) list = list.filter((r: any) => r.is_open);
+  list.sort((a: any, b: any) => Number(b.is_open) - Number(a.is_open)); // street carts only show while open
   if (opts.area) list = list.filter((r) => r.areas?.slug === opts.area);
   return list;
 }
@@ -20,6 +23,7 @@ export async function getRestaurant(slug: string) {
   const t = todayIST();
   const { data: r } = await db().from("restaurants").select("*, areas:jm_areas(name,slug,lat,lng)").eq("slug", slug).eq("status", "approved").or(`trial_until.gte.${t},listing_paid_until.gte.${t}`).maybeSingle();
   if (!r) return null;
+  r.is_open = isOpenNow(r);
   const [{ data: cats }, { data: items }] = await Promise.all([
     db().from("menu_categories").select("*").eq("restaurant_id", r.id).order("sort_order").order("name"),
     db().from("menu_items").select("*").eq("restaurant_id", r.id).order("sort_order").order("name"),

@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { requireRestaurant } from "@/lib/session";
+import { DAYS, closedReason, type Hours } from "@/lib/hours";
+import { saveHours, pauseStore } from "../actions";
+import { getT } from "@/lib/i18n";
+import { pick, type Tri } from "@/lib/pick";
+export const dynamic = "force-dynamic";
+const NAMES: Record<string, Tri> = { mon: ["Monday", "सोमवार", "સોમવાર"], tue: ["Tuesday", "मंगलवार", "મંગળવાર"], wed: ["Wednesday", "बुधवार", "બુધવાર"], thu: ["Thursday", "गुरुवार", "ગુરુવાર"], fri: ["Friday", "शुक्रवार", "શુક્રવાર"], sat: ["Saturday", "शनिवार", "શનિવાર"], sun: ["Sunday", "रविवार", "રવિવાર"] };
+const ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export default async function Page({ searchParams }: { searchParams: Promise<{ e?: string; saved?: string }> }) {
+  const sp = await searchParams; const { lang } = await getT(); const L = (a: Tri) => pick(lang, a); const { r } = await requireRestaurant();
+  const h: Hours = r.hours || {}; const why = closedReason(r);
+  const msg: Record<string, string> = { time: "Enter opening and closing times for every open day.", save: "Could not save. Please try again." };
+  return (<div className="wrap max-w-2xl py-8"><Link href="/partner/dashboard" className="text-sm font-bold underline">← {L(["Dashboard", "डैशबोर्ड", "ડૅશબોર્ડ"])}</Link>
+    <h1 className="mt-2 text-4xl">{L(["Opening hours", "खुलने का समय", "ખુલવાનો સમય"])}</h1>
+    <p className="mt-2 text-muted">{L(["Set your weekly hours. Customers only see you as open inside these hours. You can still switch yourself off from the dashboard at any time.", "अपना साप्ताहिक समय तय करें। ग्राहक आपको सिर्फ़ इन घंटों में खुला देखेंगे। आप डैशबोर्ड से कभी भी बंद कर सकते हैं।", "તમારો સાપ્તાહિક સમય નક્કી કરો. ગ્રાહકો તમને ફક્ત આ સમયમાં ખુલ્લા જોશે. તમે ડૅશબોર્ડથી ગમે ત્યારે બંધ કરી શકો છો."])}</p>
+    {sp.saved && <p className="mt-4 rounded-xl bg-leaf-soft p-3 font-semibold text-leaf">{L(["Saved.", "सहेज लिया।", "સાચવ્યું."])}</p>}
+    {sp.e && <p className="mt-4 rounded-xl bg-soft p-3 text-sm font-semibold text-chilli">{msg[sp.e] || msg.save}</p>}
+    <p className="mt-4 rounded-xl bg-soft p-3 text-sm font-semibold">{!r.is_open ? L(["You are switched off from the dashboard, so customers see you as closed.", "आप डैशबोर्ड से बंद हैं, इसलिए ग्राहक आपको बंद देखते हैं।", "તમે ડૅશબોર્ડથી બંધ છો, તેથી ગ્રાહકો તમને બંધ જુએ છે."]) : why === "paused" ? L(["Paused for now.", "अभी रोका गया है।", "હમણાં થોભાવ્યું છે."]) : why === "holiday" ? L(["Closed today (holiday).", "आज बंद (छुट्टी)।", "આજે બંધ (રજા)."]) : why === "hours" ? L(["Closed right now (outside your hours).", "अभी बंद (समय के बाहर)।", "હમણાં બંધ (સમય બહાર)."]) : L(["Customers see you as open now.", "ग्राहक आपको अभी खुला देखते हैं।", "ગ્રાહકો તમને હમણાં ખુલ્લા જુએ છે."])}</p>
+    <form action={saveHours} className="card mt-6 space-y-3 p-5">
+      <label className="flex items-center gap-2 font-bold"><input type="checkbox" name="auto_hours" defaultChecked={!!r.auto_hours} className="h-4 w-4" /> {L(["Use this schedule", "यह समय-सारणी इस्तेमाल करें", "આ સમયપત્રક વાપરો"])}</label>
+      {ORDER.map((d) => { const s = h[d] || {}; return (<div key={d} className="rounded-xl border border-line p-3"><div className="flex items-center justify-between"><b>{L(NAMES[d])}</b><label className="flex items-center gap-1 text-sm"><input type="checkbox" name={d + "_closed"} defaultChecked={!!s.closed} className="h-4 w-4" /> {L(["Closed all day", "पूरे दिन बंद", "આખો દિવસ બંધ"])}</label></div>
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><div><label className="label">{L(["Opens", "खुलता है", "ખુલે છે"])}</label><input type="time" name={d + "_o"} defaultValue={s.o || "09:00"} className="input" /></div><div><label className="label">{L(["Closes", "बंद होता है", "બંધ થાય છે"])}</label><input type="time" name={d + "_c"} defaultValue={s.c || "21:00"} className="input" /></div><div><label className="label">{L(["Break from", "ब्रेक से", "બ્રેક થી"])}</label><input type="time" name={d + "_bs"} defaultValue={s.bs || ""} className="input" /></div><div><label className="label">{L(["Break to", "ब्रेक तक", "બ્રેક સુધી"])}</label><input type="time" name={d + "_be"} defaultValue={s.be || ""} className="input" /></div></div></div>); })}
+      <div><label className="label">{L(["Holidays (dates as YYYY-MM-DD, separated by commas)", "छुट्टियाँ (तारीख YYYY-MM-DD, कॉमा से अलग)", "રજાઓ (તારીખ YYYY-MM-DD, અલ્પવિરામથી અલગ)"])}</label><input name="closed_dates" defaultValue={(r.closed_dates || []).join(", ")} placeholder="2026-11-12, 2026-12-25" className="input" /></div>
+      <button className="btn btn-primary">{L(["Save hours", "समय सहेजें", "સમય સાચવો"])}</button></form>
+    <form action={pauseStore} className="card mt-6 p-5"><h2 className="text-2xl">{L(["Pause for a while", "कुछ देर के लिए रोकें", "થોડી વાર માટે થોભાવો"])}</h2><p className="mt-1 text-sm text-muted">{L(["Too busy or on a break? Stop new orders for a few hours. It reopens by itself.", "बहुत व्यस्त हैं या ब्रेक पर? कुछ घंटे नए ऑर्डर रोकें। यह अपने आप फिर खुल जाएगा।", "બહુ વ્યસ્ત છો કે બ્રેક પર? થોડા કલાક નવા ઓર્ડર અટકાવો. તે જાતે ફરી ખુલશે."])}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2"><select name="hours" className="input !w-auto" defaultValue="1">{[1, 2, 3, 6, 12, 24].map((x) => <option key={x} value={x}>{x} {L(["hour(s)", "घंटे", "કલાક"])}</option>)}<option value="0">{L(["Resume now", "अभी फिर शुरू करें", "હમણાં ફરી શરૂ કરો"])}</option></select><button className="btn btn-dark">{L(["Apply", "लागू करें", "લાગુ કરો"])}</button></div>
+      {r.paused_until && new Date(r.paused_until) > new Date() && <p className="mt-2 text-sm font-semibold">{L(["Paused until", "रुका है", "થોભાવેલ છે"])} {new Date(r.paused_until).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}</p>}</form></div>);
+}

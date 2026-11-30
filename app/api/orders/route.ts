@@ -1,3 +1,4 @@
+import { isOpenNow } from "@/lib/hours";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { findArea } from "@/lib/data";
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   const t = todayIST();
   const { data: r } = await db().from("restaurants").select("*, areas:jm_areas(lat,lng)").eq("slug", String(b.restaurant || "")).eq("status", "approved").or(`trial_until.gte.${t},listing_paid_until.gte.${t}`).maybeSingle();
   if (!r) return NextResponse.json({ ok: false, error: "restaurant" }, { status: 404 });
-  if (!r.is_open) return NextResponse.json({ ok: false, error: "closed" }, { status: 409 });
+  if (!isOpenNow(r)) return NextResponse.json({ ok: false, error: "closed" }, { status: 409 });
   const want: { id: string; qty: number }[] = (Array.isArray(b.items) ? b.items : []).slice(0, 60).map((x: any) => ({ id: String(x.id), qty: Math.min(20, Math.max(1, Math.floor(Number(x.qty) || 0))) })).filter((x: any) => x.qty > 0);
   if (!want.length) return NextResponse.json({ ok: false, error: "empty" }, { status: 400 });
   const { data: items } = await db().from("menu_items").select("*").eq("restaurant_id", r.id).eq("is_available", true).in("id", want.map((x) => x.id));
